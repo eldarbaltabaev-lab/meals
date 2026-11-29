@@ -35,6 +35,7 @@ async function init(){
     if(o.ref)ref=o.ref.list||[];else{ref=SEED.map(x=>({...x}));await IDB.set('ref',{list:ref})}
     if(!o.meta){if(o.ref&&!ref.some(x=>x.o===KAZN)){ref.push(...KAZ0.map(c=>({o:KAZN,c})));await IDB.set('ref',{list:ref})}await IDB.set('meta',{kaz:1})}
     if(o.dis)DIS=new Set(o.dis.list||[]);
+    if(o.alias)ALI=new Set(o.alias.list||[]);
     reidx();ready=true;render()
   }catch(e){msg('Не удалось открыть хранилище браузера: '+(e.message||e),'er')}
 }
@@ -107,7 +108,7 @@ function render(){
   $('#rc').textContent=`Записей: ${ref.length}`;
   const qq=nk($('#q').value),RL=ref.map((x,i)=>({...x,i})).filter(x=>!qq||nk(x.o+' '+x.c).includes(qq));
   $('#ref').innerHTML=`<table><tr><th>Компания</th><th>Кост-код</th><th></th></tr>${RL.map(x=>`<tr><td><input type="text" value="${esc(x.o)}" data-i="${x.i}" data-f="o" aria-label="Компания"></td><td><input type="text" value="${esc(x.c)}" data-i="${x.i}" data-f="c" aria-label="Кост-код"></td><td class="n"><button class="bt sm" data-a="del" data-i="${x.i}" aria-label="Удалить">✕</button></td></tr>`).join('')}</table>`;
-  CAMPS.forEach((_,i)=>renderSum(i));renderImp();
+  CAMPS.forEach((_,i)=>renderSum(i));renderImp();renderV();
   if(!fs.length){$('#res').innerHTML='';SIG='';return}
   let h=`<div class="files">${fs.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${x.dates.join(', ')||'дата не найдена'}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span></div>`).join('')}</div>`;
   if(R&&P&&R.dates.join()!==P.dates.join())h+=`<div class="note wr">Даты в файлах разные: Record ${R.dates.join(', ')||'—'}, Report ${P.dates.join(', ')||'—'}</div>`;
@@ -204,10 +205,95 @@ function renderSum(i0){const c=CAMPS[i0],el=$('#sumpg'+i0);if(!el)return;const S
    <tr class="tr"><th class="rl">TOTAL</th>${G.map(g=>`<td>${g?tot(g):0}</td>`).join('')}<td class="n sm">${G.reduce((a,g)=>a+(g?tot(g):0),0)}</td></tr></table></div></section>`};
   el.innerHTML=blk('Contractors',d=>SUM[d]&&SUM[d].con,'c1')+blk('KAL',d=>SUM[d]&&SUM[d].kal,'c2')+blk('KAL + Contractors',d=>SUM[d]&&RW.reduce((o,[k])=>(o[k]=SUM[d].kal[k]+SUM[d].con[k],o),{}),'c3')}
 
+/* ---------- сверка с Breakdown (проживание) ---------- */
+let MF=new Map(),BD=null,ALI=new Set(),VON=false,VER=0,VSIG='';
+const bconv=n=>String(n??'').replace(/,/g,' ').replace(/\s+/g,' ').trim(),tkey=n=>nk(bconv(n)).split(' ').sort().join(' '),dmy=d=>d.split('-').reverse().join('.');
+const saveAli=async()=>{try{await IDB.set('alias',{list:[...ALI]})}catch(e){msg('Не сохранилось: '+(e.message||e),'er')}VER++;renderV()};
+async function loadMeals(files){
+  if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
+  for(const f of files){try{const o=await parse(f);if(!o.dates.length)throw new Error('в файле не найдена дата');MF.set(o.kind+'|'+o.dates.join(','),o)}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
+  msg(er.join(' | '),er.length?'er':'');VER++;renderV()
+}
+async function loadBD(f){
+  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null});
+    const h=A.findIndex(r=>r.some(c=>/^people full name$/i.test(String(c||'').trim())));if(h<0)throw new Error('не найдена строка заголовков (People Full Name)');
+    const H=A[h],ix=re=>H.findIndex(c=>re.test(String(c||'').trim())),io=ix(/^organization$/i),inm=ix(/^people full name$/i),ic=ix(/^cost code$/i);
+    if(io<0||ic<0)throw new Error('не найдены столбцы Organization или Cost Code');
+    let y0=0,m0=0;for(const r of A.slice(0,h))for(const c of r){const m=String(c||'').match(/from\s+(\d{1,2})[./](\d{1,2})[./](\d{4})/i);if(m){y0=+m[3];m0=+m[2]}}
+    const dc={};H.forEach((c,j)=>{let d=null;if(c instanceof Date)d=iso(c);else{const m=String(c||'').trim().match(/^(\d{1,2})\/(\d{1,2})$/);if(m){if(!y0)throw new Error('не найден период «From … to …» над таблицей');d=`${+m[2]<m0?y0+1:y0}-${p2(m[2])}-${p2(m[1])}`}}if(d)dc[j]=d});
+    if(!Object.keys(dc).length)throw new Error('в заголовке не найдены даты вида 01/11');
+    let org=null,nm=null;const L=[],orgs=new Set();
+    for(const r of A.slice(h+1)){const a=r[io],b=r[inm];
+      if(a!=null&&a!=='')org=String(a);
+      if(/^grand total$/i.test(String(a||'').trim()))break;
+      if(/^total$/i.test(String(b||'').trim()))continue;
+      if(b!=null&&b!=='')nm=String(b);
+      const g=r[ic];if(g==null||g===''||nm==null)continue;
+      const v={};for(const j in dc)v[dc[j]]=Number(r[j])===1?1:0;
+      L.push({o:org,n:nm,k:bconv(nm),c:String(g),v});orgs.add(org)}
+    const byName=new Map(),byLow=new Map(),byTok=new Map(),tokI=new Map();
+    L.forEach(l=>(byName.get(l.k)||byName.set(l.k,[]).get(l.k)).push(l));
+    for(const k of byName.keys()){byLow.set(k.toLowerCase(),k);byTok.set(tkey(k),k);nk(k).split(' ').forEach(t=>(tokI.get(t)||tokI.set(t,[]).get(t)).push(k))}
+    BD={name:f.name,L,byName,byLow,byTok,tokI,orgs,dates:new Set(Object.values(dc)),ppl:byName.size};
+    msg(`Breakdown прочитан: ${L.length} строк, ${BD.ppl} человек`,'ok');VER++;renderV()
+  }catch(e){BD=null;msg('Breakdown: '+(e.message||e),'er');VER++;renderV()}
+}
+const lev=(a,b)=>{if(Math.abs(a.length-b.length)>3)return 9;const p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let d=p[0];p[0]=i;for(let j=1;j<=b.length;j++){const t=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,d+(a[i-1]===b[j-1]?0:1));d=t}}return p[b.length]};
+const sugg=nm=>{const lo=nk(nm),ts=new Set(lo.split(' ')),c=new Set(),out=[];ts.forEach(t=>(BD.tokI.get(t)||[]).forEach(x=>c.add(x)));
+  for(const x of c){const xs=nk(x).split(' ');if(xs.every(t=>ts.has(t))||[...ts].every(t=>xs.includes(t))||lev(lo,nk(x))<=3)out.push(x);if(out.length>=3)break}return out};
+const orgKnown=o=>BD.orgs.has(o)||[...BD.orgs].some(b=>ALI.has(o+'\u0001'+b));
+function checkDay(dt){
+  const r={dt,n:0,tot:0,src:{R:0,P:0},nf:[],nv:[],org:new Map(),cc:[],ab:[],noMeal:[],on:0,nodate:!BD.dates.has(dt)},got=new Set();
+  for(const o of MF.values())for(const p of o.persons){if(p.dt!==dt)continue;r.tot++;r.src[o.kind]++;const P={...p,s:o.kind};
+    let k=BD.byName.has(p.nm)?p.nm:null,vr=false;
+    if(!k){k=(p.nm&&(BD.byLow.get(p.nm.toLowerCase())||BD.byTok.get(tkey(p.nm))))||null;vr=!!k}
+    if(!k){r.nf.push({p:P,sug:sugg(p.nm)});continue}
+    got.add(k);const lines=BD.byName.get(k);if(vr)r.nv.push({p:P,k});
+    const act=lines.filter(l=>l.v[dt]===1);if(!r.nodate&&!act.length)r.ab.push({p:P});
+    const use=act.length?act:lines,lo=use.filter(l=>l.o===p.o||ALI.has(p.o+'\u0001'+l.o)),pool=lo.length?lo:use;
+    if(!lo.length){const bs=[...new Set(use.map(l=>l.o))],key=p.o+'\u0001'+bs.join('\u0002');(r.org.get(key)||r.org.set(key,{a:p.o,bs,ppl:[]}).get(key)).ppl.push(P)}
+    if(!pool.some(l=>l.c===p.c))r.cc.push({p:P,codes:[...new Set(pool.map(l=>l.c))]})}
+  const on=new Set();BD.L.forEach(l=>{if(l.v[dt]===1)on.add(l.k)});r.on=on.size;r.noMeal=[...on].filter(k=>!got.has(k));
+  r.cntOrg=0;r.org.forEach(g=>r.cntOrg+=g.ppl.length);r.n=r.nf.length+r.nv.length+r.cntOrg+r.cc.length+r.ab.length;return r
+}
+const lnx=(a,b,l1,l2)=>{const[x,y]=hl(a,b);return`<div class="df">${l1}: <code>${x}</code></div><div class="df">${l2}: <code>${y}</code></div>`};
+const vch=p=>`<span class="chip">${esc(p.nm||'—')}<i>${LBL[p.s]}</i></span>`;
+const vsec=(t,c,b)=>c?`<details class="vs" open><summary>${t} <span class="cnt">${c}</span></summary><div class="vb">${b}</div></details>`:'';
+function dayBody(r){
+  const g={};r.nf.forEach(x=>(g[x.p.o]=g[x.p.o]||[]).push(x));
+  const s1=vsec('Нет в Breakdown (имя не найдено)',r.nf.length,Object.entries(g).map(([o,L])=>`<div class="gr"><div class="gh"><span class="gname">${esc(o)}</span><span class="cnt">${L.length}</span>${orgKnown(o)?'':'<span class="wr">компании нет в Breakdown</span>'}</div><div class="chips">${L.map(x=>vch(x.p)).join('')}</div>${L.filter(x=>x.sug.length).slice(0,12).map(x=>`<div class="df">${esc(x.p.nm)} → похожие в Breakdown: ${x.sug.map(esc).join('; ')}</div>`).join('')}</div>`).join(''));
+  const s2=vsec('Имя записано иначе (регистр, порядок, пробелы)',r.nv.length,`<div class="sc"><table><tr><th>Файл</th><th>В файле питания</th><th>В Breakdown</th></tr>${r.nv.map(x=>{const[a,b]=hl(x.p.nm,bconv(x.k));return`<tr><td>${LBL[x.p.s]}</td><td><code>${a}</code></td><td><code>${b}</code></td></tr>`}).join('')}</table></div>`);
+  const s3=vsec('Компания не совпадает с Breakdown',r.cntOrg,[...r.org.entries()].map(([k,x])=>{window._AL[k]=x;return`<div class="gr"><div class="gh"><span class="gname">${x.ppl.length} чел.</span><button class="bt sm" data-a="ali" data-k="${esc(k)}">Считать одинаковыми</button></div>${lnx(x.a,x.bs.join(' / '),'в файле питания','в Breakdown')}<div class="chips">${x.ppl.slice(0,40).map(vch).join('')}${x.ppl.length>40?`<span class="chip">и ещё ${x.ppl.length-40}</span>`:''}</div></div>`}).join(''));
+  const s4=vsec('Кост-код не совпадает',r.cc.length,`<div class="sc"><table><tr><th>Человек</th><th>Файл</th><th>Компания</th><th>В файле питания</th><th>В Breakdown</th></tr>${r.cc.map(x=>{const bc=near(x.p.c,x.codes)||x.codes[0],[a,b]=hl(x.p.c,bc);return`<tr><td>${esc(x.p.nm)}</td><td>${LBL[x.p.s]}</td><td>${esc(x.p.o)}</td><td><code>${a}</code></td><td><code>${b}</code>${x.codes.length>1?` <span class="mu">ещё: ${x.codes.filter(c=>c!==bc).map(esc).join(', ')}</span>`:''}</td></tr>`}).join('')}</table></div>`);
+  const s5=vsec('Питание есть, а в Breakdown в этот день нет единицы',r.ab.length,`<div class="chips">${r.ab.map(x=>`<span class="chip" title="${esc(x.p.o)}">${esc(x.p.nm)}<i>${LBL[x.p.s]}</i></span>`).join('')}</div>`);
+  const s6=r.noMeal.length?`<details class="vs"><summary>Для справки: в Breakdown на вахте, а питания в файлах нет <span class="cnt n">${r.noMeal.length}</span></summary><div class="vb"><div class="chips">${r.noMeal.slice(0,200).map(k=>`<span class="chip">${esc(k)}</span>`).join('')}${r.noMeal.length>200?`<span class="chip">и ещё ${r.noMeal.length-200}</span>`:''}</div></div></details>`:'';
+  return s1+s2+s3+s4+s5+s6
+}
+function renderV(){
+  const el=$('#vres');if(!el)return;const sig=VER+'|'+VON;if(sig===VSIG)return;VSIG=sig;
+  const mf=[...MF.values()],dts=new Map();mf.forEach(o=>o.dates.forEach(d=>(dts.get(d)||dts.set(d,new Set()).get(d)).add(o.kind)));
+  const D=[...dts.keys()].sort();
+  $('#vmi').innerHTML=mf.length?`Файлов: <b>${mf.length}</b>, дней: <b>${D.length}</b>${D.length?` (${dmy(D[0]).slice(0,5)} – ${dmy(D[D.length-1]).slice(0,5)})`:''}`:'Файлы ещё не загружены';
+  $('#vbi').innerHTML=BD?`<b>${esc(BD.name)}</b>: людей ${BD.ppl}, компаний ${BD.orgs.size}`:'Файл ещё не загружен';
+  const nt=[];
+  if(D.length){const gaps=[];for(let t=Date.parse(D[0]);t<=Date.parse(D[D.length-1]);t+=864e5){const d=new Date(t).toISOString().slice(0,10);if(!dts.has(d))gaps.push(d.slice(8))}
+    if(gaps.length)nt.push(`<div class="note wr">Нет файлов за числа: ${gaps.join(', ')}</div>`);
+    const one=k=>D.filter(d=>dts.get(d).size<2&&dts.get(d).has(k)).map(d=>d.slice(8));
+    if(one('R').length)nt.push(`<div class="note wr">Только Record (нет Report): ${one('R').join(', ')}</div>`);
+    if(one('P').length)nt.push(`<div class="note wr">Только Report (нет Record): ${one('P').join(', ')}</div>`)}
+  if(BD&&D.length){const x=D.filter(d=>!BD.dates.has(d));if(x.length)nt.push(`<div class="note wr">Этих чисел нет в Breakdown, присутствие не проверено: ${x.map(d=>d.slice(8)).join(', ')}</div>`)}
+  if(!mf.length||!BD){el.innerHTML=nt.join('')+`<div class="note">Для сверки нужны оба шага: ${!mf.length?'файлы по дням':''}${!mf.length&&!BD?' и ':''}${!BD?'файл Breakdown':''}.</div>`;return}
+  window._AL={};const R=D.map(checkDay),tot=k=>R.reduce((a,r)=>a+(k==='org'?r.cntOrg:r[k].length),0),bad=R.filter(r=>r.n).length;
+  const shown=VON?R.filter(r=>r.n):R;
+  el.innerHTML=nt.join('')+`<div class="card vsum"><h2>Итог за период</h2><p>Дней проверено: <b>${R.length}</b>. Без замечаний: <b class="ok">${R.length-bad}</b>, с замечаниями: <b class="${bad?'er':'ok'}">${bad}</b>.</p><div class="chips"><span class="chip">нет в Breakdown<i>${tot('nf')}</i></span><span class="chip">имя иначе<i>${tot('nv')}</i></span><span class="chip">компания<i>${tot('org')}</i></span><span class="chip">кост-код<i>${tot('cc')}</i></span><span class="chip">нет на вахте<i>${tot('ab')}</i></span></div><label class="mu"><input type="checkbox" id="vonly" ${VON?'checked':''}> показывать только дни с замечаниями</label></div>
+  <div class="dchips">${R.map(r=>`<button class="dchip ${r.n?'er':'ok'}" data-go="vd${r.dt}" title="${dmy(r.dt)}"><b>${+r.dt.slice(8)}</b><i>${r.n||'✓'}</i></button>`).join('')}</div>`+
+  shown.map(r=>ck('vd'+r.dt,r.n?'er':'ok',`${dmy(r.dt)} <span class="mu">${new Date(r.dt+'T12:00:00').toLocaleDateString('ru',{weekday:'short'})}</span>`,`Людей в файлах: ${r.tot} (Record ${r.src.R}, Report ${r.src.P}). В Breakdown на вахте: ${r.on}`,r.n,'замеч.',dayBody(r))).join('')
+}
+
 /* ---------- события ---------- */
 document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a],[data-go]');if(!t)return;
   if(t.dataset.go){const el=document.getElementById(t.dataset.go);if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
-  if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','r','s0','s1','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));return}
+  if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','r','s0','s1','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));return}
   const a=t.dataset.a;
   if(a==='pick')$('#fi').click();
   else if(a==='sk'){const b=document.body.classList.toggle('nosky');try{localStorage.setItem('sky',b?'0':'1')}catch(e){}}
@@ -222,6 +308,11 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   else if(a==='sv'){const DY=window._DY||{},n=Object.keys(DY).length;if(!n||window._WHY)return;
     const cp=CAMPS[CUR],i0=CUR;if((SUMS[cp.id]||{})[Object.keys(DY)[0]]&&!confirm(`В сводной ${cp.name} за ${Object.keys(DY)[0]} уже есть данные. Перезаписать?`))return;
     DB.save(i0,DY).then(r=>{SUMS[cp.id]=r;msg(`Сохранено в сводную ${cp.name}: ${n} дн.`,'ok');render()}).catch(e=>msg('Не сохранилось: '+(e.message||e),'er'))}
+  else if(a==='pickm')$('#fmf').click();
+  else if(a==='pickb')$('#fbd').click();
+  else if(a==='cm'){MF.clear();VER++;renderV()}
+  else if(a==='cbd'){BD=null;VER++;renderV()}
+  else if(a==='ali'){const x=(window._AL||{})[t.dataset.k];if(x){x.bs.forEach(b=>ALI.add(x.a+'\u0001'+b));saveAli()}}
   else if(a==='ipick')$('#fx').click();
   else if(a==='impadd'&&IMP){const n=IMP.fresh.length;ref.push(...IMP.fresh.map(x=>({o:x.o,c:x.c})));IMP=null;saveRef();msg(`Добавлено в справочник: ${n}`,'ok')}
   else if(a==='imprep'&&IMP){if(confirm(`Заменить весь справочник (${ref.length} записей) данными из файла (${IMP.uniq.length})?`)){ref=IMP.uniq.map(x=>({o:x.o,c:x.c}));IMP=null;saveRef();msg('Справочник заменён','ok')}}
@@ -235,12 +326,16 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='camp'){CUR=+t.value;try{localStorage.setItem('camp',CUR)}catch(e){}render();return}
   if(t.dataset.f){const x=ref[+t.dataset.i];if(x){x[t.dataset.f]=t.value.trim();saveRef()}}
   else if(t.id==='fi'){load([...t.files]);t.value=''}
+  else if(t.id==='fmf'){loadMeals([...t.files]);t.value=''}
+  else if(t.id==='fbd'){if(t.files[0])loadBD(t.files[0]);t.value=''}
+  else if(t.id==='vonly'){VON=t.checked;VER++;renderV()}
   else if(t.id==='fx'){if(t.files[0])impRef(t.files[0]);t.value=''}
   else if(t.id==='fr'){if(t.files[0])restore(t.files[0]);t.value=''}});
 $('#q').addEventListener('input',render);
 const dz=$('#dz');['dragover','dragenter'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add('dr')}));
 ['dragleave','drop'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove('dr')}));
 dz.addEventListener('drop',e=>load([...e.dataTransfer.files]));
+[['#dzm',f=>loadMeals(f)],['#dzb',f=>f[0]&&loadBD(f[0])]].forEach(([id,fn])=>{const z=$(id);['dragover','dragenter'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.add('dr')}));['dragleave','drop'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.remove('dr')}));z.addEventListener('drop',e=>fn([...e.dataTransfer.files]))});
 try{CUR=Math.min(+localStorage.getItem('camp')||0,CAMPS.length-1)}catch(e){}
 $('#camp').innerHTML=CAMPS.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('');$('#camp').value=CUR;
 render();init();

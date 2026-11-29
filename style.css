@@ -169,3 +169,18 @@ td input{width:100%;min-width:190px;min-height:38px;border-color:transparent;bac
 .intro b{display:grid;place-items:center;width:110px;height:110px;border-radius:10px;background:var(--shu);color:#fff;font:700 62px/1 var(--fm);box-shadow:inset 0 0 0 3px rgba(255,255,255,.3),0 0 60px rgba(224,103,90,.5);animation:stamp .8s cubic-bezier(.2,.9,.3,1) .2s backwards}
 .intro span{color:rgba(255,255,255,.85);font:500 17px/1 var(--fs);animation:track 1.3s ease-out .5s backwards}
 @keyframes track{from{letter-spacing:0;opacity:0}to{letter-spacing:.55em}}
+
+/* ---- сверка с Breakdown ---- */
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:22px;margin:18px 0 22px}
+.vgrid .dz{margin-bottom:0;flex-direction:column;align-items:flex-start;flex-wrap:nowrap;padding:26px}
+.vgrid .dz-t{flex:0 0 auto;width:100%}.vgrid .dz-t h2{font-size:19px;margin-bottom:4px}.vgrid .dz-t p{margin:3px 0}
+.vstep{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--shu);color:#fff;font:700 17px/1 var(--fm);box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}
+.vgrid .st{color:var(--ink);font-size:14px}
+.dchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+.dchip{--sc:var(--ok);display:flex;flex-direction:column;align-items:center;min-width:56px;padding:9px 6px 7px;border:1px solid var(--bd);border-top:3px solid var(--sc);border-radius:3px;background:var(--pp);color:var(--ink);cursor:pointer;font:inherit;transition:transform .15s,box-shadow .15s}
+.dchip.er{--sc:var(--shu)}.dchip b{font:700 19px/1 var(--fm)}.dchip i{font-style:normal;font-size:12px;font-weight:700;color:var(--sc);margin-top:4px}.dchip:hover{transform:translateY(-2px);box-shadow:var(--sh)}
+.vsum label{display:inline-flex;gap:8px;align-items:center;margin-top:8px;font-size:14px}
+details.vs{border-top:1px dashed var(--bd);padding:6px 0}
+details.vs>summary{cursor:pointer;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+details.vs .cnt.n{background:var(--mu)}
+.vs .vb{margin:8px 0 6px;animation:none}
