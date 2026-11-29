@@ -184,3 +184,8 @@ details.vs{border-top:1px dashed var(--bd);padding:6px 0}
 details.vs>summary{cursor:pointer;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 details.vs .cnt.n{background:var(--mu)}
 .vs .vb{margin:8px 0 6px;animation:none}
+
+/* ---- выбор дня в проверке ---- */
+.dchip.on{box-shadow:0 0 0 2px var(--ai2);background:var(--hv)}
+.dsel{margin-bottom:6px}.dnote{margin-top:14px}
+.sc td .er,.sc td .mu{font-size:13px}

@@ -47,15 +47,16 @@ async function init(){
 const vis=s=>String(s).replace(/\u00a0/g,'⍽').replace(/\t/g,'→').replace(/ /g,'·');
 const cmn=(a,b)=>{let p=0;while(p<a.length&&p<b.length&&a[p]===b[p])p++;let s=0;while(s<a.length-p&&s<b.length-p&&a[a.length-1-s]===b[b.length-1-s])s++;return[p,s]};
 const hl=(a,b)=>{const[p,s]=cmn(a,b),f=x=>{const m=x.slice(p,x.length-s);return esc(vis(x.slice(0,p)))+'<mark>'+(m?esc(vis(m)):'∅')+'</mark>'+esc(vis(x.slice(x.length-s)))};return[f(a),f(b)]};
+const loose=s=>String(s??'').toLowerCase().replace(/["'“”«»]/g,'').replace(/[\s_]+/g,' ').trim();
 const near=(x,L)=>{let best=null,bs=-1;for(const y of L){const[p,s]=cmn(x,y);if(p+s>bs){bs=p+s;best=y}}return best!=null&&x.length&&bs>=x.length*0.5?best:null};
 const cdv=x=>`<code>${esc(vis(x))}</code>`;
 const line=(a,b)=>{const[x,y]=hl(a,b);return`<div class="df">в файле: <code>${x}</code></div><div class="df">в справочнике: <code>${y}</code></div>`};
 function diag(o,c){
   if(RO.has(o)){const codes=RO.get(o),n=c===''?null:near(c,codes);
     return`<b class="er">Неверный кост-код</b> (название компании верное)`+(c===''?'<div class="df">кост-код в файле пустой</div>':'')+(n!=null?line(c,n):`<div class="df">Кост-коды этой компании в справочнике: ${codes.map(cdv).join(', ')}</div>`)}
-  if(RC.has(c)){const orgs=RC.get(c),n=near(o,orgs)||orgs[0];
+  if(RC.has(c)){const orgs=RC.get(c),n=orgs.find(x=>loose(x)===loose(o))||near(o,orgs)||orgs[0];
     return`<b class="er">Неверное название компании</b> (кост-код есть в справочнике)`+line(o,n)}
-  const n=near(o,[...RO.keys()]);
+  const n=[...RO.keys()].find(x=>loose(x)===loose(o))||near(o,[...RO.keys()]);
   return`<b class="er">Нет ни компании, ни кост-кода в справочнике</b>`+(n!=null?`<div class="df">Похожая компания в справочнике:</div>`+line(o,n):'')
 }
 
@@ -73,11 +74,15 @@ async function parse(f){
   const X={b:rep?ix(/breakfast/):H.findIndex(c=>/breakfast/.test(c)&&!/take/.test(c)),t:rep?-1:ix(/take/),l:ix(/lunch/),d:H.findIndex(c=>/dinner|ужин/.test(c)&&!/st[ea]+ke?|стейк/.test(c)),p:ix(/packed/),s:ix(/st[ea]+ke?|стейк/),n:ix(/nb meals/)};
   const num=(r,k)=>X[k]<0?0:(Number(r[X[k]])||0),g=(r,k)=>k==='n'||!rep?num(r,k):(X[k]<0?0:(r[X[k]]!=null&&r[X[k]]!==''?1:0));
   const zr=()=>({b:0,t:0,l:0,d:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null;
-  for(const r of A.slice(h+1)){const o=r[io];if(o==null||o==='')continue;const os=String(o).trim();
+  for(const r of A.slice(h+1)){const o=r[io],nmv=String(r[inm]??'').trim(),os=o==null?'':String(o).trim(),hasD=r[id]!=null&&String(r[id]).trim()!=='';
+    if(!os&&!nmv)continue;
+    if(!os&&!hasD){/* итоги месячного формата: компания в столбце имени, организация пустая, даты нет */
+      if(/^(grand )?total$/i.test(nmv)){GT=zr();COLS.forEach(([k])=>GT[k]=num(r,k))}else{const T=CT[nmv]||(CT[nmv]=zr());COLS.forEach(([k])=>T[k]+=num(r,k))}
+      continue}
     if(/^grand total$/i.test(os)){GT=zr();COLS.forEach(([k])=>GT[k]=num(r,k));continue}
     if(/^total$/i.test(os)){const n=String(r[inm]??'').trim(),T=CT[n]||(CT[n]=zr());COLS.forEach(([k])=>T[k]+=num(r,k));continue}
     const v={};COLS.forEach(([k])=>v[k]=g(r,k));const nm=String(r[inm]??'').trim(),d=iso(r[id]);if(d)dates.add(d);
-    persons.push({nm,k:nk(nm),o:String(o),c:String(r[ic]??''),...v,dt:d||''});
+    persons.push({nm,k:pkey(nm),o:String(o??''),c:String(r[ic]??''),...v,dt:d||''});
     const Po=P[os]||(P[os]=zr());COLS.forEach(([k])=>Po[k]+=v[k]);
     const cnt=F.reduce((a,k)=>a+v[k],0);if(X.n>=0&&v.n!==cnt)bp.push(`${nm} («${os}»): Nb Meals ${v.n}, по колонкам ${cnt}`)}
   let dfn=false;if(!dates.size){const fd=iso(f.name);if(fd){dates.add(fd);persons.forEach(p=>p.dt=fd);dfn=true}}
@@ -95,7 +100,7 @@ async function parse(f){
 }
 async function load(files){
   if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
-  for(const f of files){try{const o=await parse(f);FILES[o.kind]=o}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
+  for(const f of files){try{const o=await parse(f);FILES[o.kind]=o;DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
   msg(er.join(' | '),'er');render()
 }
 
@@ -103,7 +108,9 @@ async function load(files){
 const LBL={R:'Record',P:'Report'},SEALS={ok:'合',er:'否'};
 const tag=k=>`<span class="tag ${k}">${LBL[k]}</span>`;
 const ck=(id,st,title,sub,n,unit,body)=>`<section class="ck ${st}" id="${id}"><header><div class="ct"><h2>${title}</h2><p>${sub}</p></div>${st==='er'?`<span class="cn"><b>${n}</b>${unit}</span>`:'<span class="cn ok">в порядке</span>'}</header>${body||''}</section>`;
-let SIG='';
+let SIG='',DAYSEL='';
+const pkey=n=>nk(String(n??'').replace(/,/g,' '));
+const fdates=x=>x.dates.length>2?`${dmy(x.dates[0]).slice(0,5)} – ${dmy(x.dates[x.dates.length-1]).slice(0,5)} (${x.dates.length} дн.)`:(x.dates.map(dmy).join(', ')||'дата не найдена');
 const fx=(fs,ER)=>{const s=fs.map(x=>x.name+x.persons.length).join('|')+'|'+ER,ch=s!==SIG;SIG=s;$('#res').classList.toggle('stamp',ch);if(!ch)return;
   document.querySelectorAll('.sb b[data-n]').forEach(e=>{const n=+e.dataset.n;if(!n)return;const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/900);e.textContent=Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})};
 function render(){
@@ -113,30 +120,37 @@ function render(){
   $('#ref').innerHTML=`<table><tr><th>Компания</th><th>Кост-код</th><th></th></tr>${RL.map(x=>`<tr><td><input type="text" value="${esc(x.o)}" data-i="${x.i}" data-f="o" aria-label="Компания"></td><td><input type="text" value="${esc(x.c)}" data-i="${x.i}" data-f="c" aria-label="Кост-код"></td><td class="n"><button class="bt sm" data-a="del" data-i="${x.i}" aria-label="Удалить">✕</button></td></tr>`).join('')}</table>`;
   CAMPS.forEach((_,i)=>renderSum(i));renderImp();renderV();
   if(!fs.length){$('#res').innerHTML='';SIG='';return}
-  let h=`<div class="files">${fs.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${x.dates.join(', ')||'дата не найдена'}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span></div>`).join('')}</div>`;
-  if(R&&P&&R.dates.join()!==P.dates.join())h+=`<div class="note wr">Даты в файлах разные: Record ${R.dates.join(', ')||'—'}, Report ${P.dates.join(', ')||'—'}</div>`;
+  let h=`<div class="files">${fs.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${fdates(x)}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span></div>`).join('')}</div>`;
+  if(R&&P&&P.dates.some(d=>!R.dates.includes(d)))h+=`<div class="note wr">В Report есть даты, которых нет в Record: ${P.dates.filter(d=>!R.dates.includes(d)).map(dmy).join(', ')}</div>`;
+  if(R&&P&&R.dates.length>1){const miss=R.dates.filter(d=>!P.dates.includes(d));if(miss.length)h+=`<div class="note">Report загружен за ${P.dates.map(dmy).join(', ')||'—'}. За остальные дни (${miss.length}) Record проверяется без Report.</div>`}
+  if(R&&R.dates.length>1&&!P)h+=`<div class="note">Record за период ${fdates(R)}: проверка идёт по каждому дню отдельно. Report можно добавить позже по одному дню.</div>`;
   if(!R)h+='<div class="note">Record не загружен: takeaway берётся только с листа Take away из Report.</div>';
   if(!P)h+='<div class="note">Report не загружен: завтраки в Report не проверены.</div>';
-  const cards=[],tiles=[];
+  const cards=[],tiles=[],ALLD=[...new Set(fs.flatMap(x=>x.dates))].sort(),dayN={},bump=d=>{if(d)dayN[d]=(dayN[d]||0)+1},inD=d=>!DAYSEL||d===DAYSEL,sd=d=>d?dmy(d).slice(0,5):'';
+  const IDX={R:new Map(),P:new Map()};[['R',R],['P',P]].forEach(([k,x])=>x&&x.persons.forEach(p=>{const y=p.k+'@'+p.dt;(IDX[k].get(y)||IDX[k].set(y,[]).get(y)).push(p)}));
+  const where=(kind,y,dt)=>{const x=kind==='R'?R:P;if(!x)return`<span class="mu">${LBL[kind]} не загружен</span>`;if(dt&&x.dates.length&&!x.dates.includes(dt))return`<span class="mu">${LBL[kind]} за этот день не загружен</span>`;const a=IDX[kind].get(y);if(!a)return`<span class="er">нет в ${LBL[kind]}</span>`;return[...new Set(a.map(p=>`${esc(p.o)} · ${esc(p.c)||'кост-кода нет'}`))].join('<br>')};
   /* 1. кост-коды и компании */
-  const G={};fs.forEach(x=>x.persons.forEach(p=>{if(rk.has(kk(p.o,p.c)))return;const g=G[kk(p.o,p.c)]||(G[kk(p.o,p.c)]={o:p.o,c:p.c,ppl:[]});g.ppl.push({n:p.nm||'—',k:x.kind})}));
-  window._G=G;const gl=Object.entries(G).sort((a,b)=>b[1].ppl.length-a[1].ppl.length),np=gl.reduce((a,[,g])=>a+g.ppl.length,0);
+  const G={};fs.forEach(x=>x.persons.forEach(p=>{if(rk.has(kk(p.o,p.c)))return;bump(p.dt);if(!inD(p.dt))return;const g=G[kk(p.o,p.c)]||(G[kk(p.o,p.c)]={o:p.o,c:p.c,ppl:new Map()}),pk=p.k+'|'+x.kind,e=g.ppl.get(pk)||g.ppl.set(pk,{n:p.nm||'—',k:x.kind,d:new Set()}).get(pk);e.d.add(p.dt)}));
+  window._G=G;const gl=Object.entries(G).sort((a,b)=>b[1].ppl.size-a[1].ppl.size),np=gl.reduce((a,[,g])=>a+g.ppl.size,0),dl=e=>e.d.size>1?` · ${e.d.size} дн.`:ALLD.length>1&&[...e.d][0]?` · ${sd([...e.d][0])}`:'';
   cards.push(['ck1',gl.length?'er':'ok','Кост-коды и компании',gl.length?'Сравнение один в один: каждый символ, пробелы, регистр, кавычки':'Все названия компаний и кост-коды совпадают со справочником',np,'чел.',
-    gl.map(([k,g])=>`<article class="gr"><div class="gh"><span class="gname">${esc(g.o)}</span>${cdv(g.c)}<span class="cnt">${g.ppl.length} чел.</span><button class="bt sm" data-a="addu" data-k="${esc(k)}">Добавить в справочник</button></div><div class="why">${diag(g.o,g.c)}</div><div class="chips">${g.ppl.slice(0,40).map(x=>`<span class="chip">${esc(x.n)}<i>${LBL[x.k]}</i></span>`).join('')}${g.ppl.length>40?`<span class="chip">и ещё ${g.ppl.length-40}</span>`:''}</div></article>`).join(''),'Кост-коды и компании']);
+    gl.map(([k,g])=>{const pl=[...g.ppl.values()];return`<article class="gr"><div class="gh"><span class="gname">${esc(g.o||'компания не указана')}</span>${cdv(g.c)}<span class="cnt">${pl.length} чел.</span><button class="bt sm" data-a="addu" data-k="${esc(k)}">Добавить в справочник</button></div><div class="why">${diag(g.o,g.c)}</div><div class="chips">${pl.slice(0,40).map(x=>`<span class="chip">${esc(x.n)}<i>${LBL[x.k]}${dl(x)}</i></span>`).join('')}${pl.length>40?`<span class="chip">и ещё ${pl.length-40}</span>`:''}</div></article>`}).join(''),'Кост-коды и компании']);
   /* 2. takeaway и завтрак */
   const tk={},br={},bp={};
   R&&R.persons.forEach(p=>{const y=p.k+'@'+p.dt;if(p.t>0){const x=tk[y]||(tk[y]={nm:p.nm,o:p.o,d:p.dt,k:p.k,src:new Set()});x.src.add('Record')}br[y]=(br[y]||0)+p.b});
-  P&&(P.persons.forEach(p=>{const y=p.k+'@'+p.dt;bp[y]=(bp[y]||0)+p.b}),P.tk.forEach(t=>{const k=nk(t.nm),y=k+'@'+t.d,x=tk[y]||(tk[y]={nm:t.nm,o:t.o,d:t.d,k,src:new Set()});x.src.add('лист Take away (Report)')}));
-  const brk=(x,m)=>x.d?m[x.k+'@'+x.d]||0:Object.keys(m).filter(y=>y.startsWith(x.k+'@')).reduce((a,y)=>a+m[y],0),cf=Object.values(tk).filter(x=>brk(x,br)>0||brk(x,bp)>0),nt=Object.keys(tk).length;
+  P&&(P.persons.forEach(p=>{const y=p.k+'@'+p.dt;bp[y]=(bp[y]||0)+p.b}),P.tk.forEach(t=>{const k=pkey(t.nm),y=k+'@'+t.d,x=tk[y]||(tk[y]={nm:t.nm,o:t.o,d:t.d,k,src:new Set()});x.src.add('лист Take away (Report)')}));
+  const brk=(x,m)=>x.d?m[x.k+'@'+x.d]||0:Object.keys(m).filter(y=>y.startsWith(x.k+'@')).reduce((a,y)=>a+m[y],0),cfA=Object.values(tk).filter(x=>brk(x,br)>0||brk(x,bp)>0);cfA.forEach(x=>bump(x.d));
+  const cf=cfA.filter(x=>inD(x.d)),nt=Object.values(tk).filter(x=>inD(x.d)).length;
   cards.push(['ck2',cf.length?'er':'ok','Takeaway и завтрак',`Людей с takeaway: ${nt}. Завтрака у них быть не должно`,cf.length,'чел.',
-    cf.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>Компания</th><th>Takeaway из</th><th class="n">Завтрак в Record</th><th class="n">Завтрак в Report</th></tr>${cf.map(x=>{const b1=brk(x,br),b2=brk(x,bp);return`<tr><td>${esc(x.nm)}</td><td>${x.d||'—'}</td><td>${esc(x.o)}</td><td>${[...x.src].join(', ')}</td><td class="n ${b1?'bad':''}">${R?b1:'—'}</td><td class="n ${b2?'bad':''}">${P?b2:'—'}</td></tr>`}).join('')}</table></div>`:'','Takeaway и завтрак']);
+    cf.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>Takeaway из</th><th>В Record (компания · кост-код)</th><th class="n">Завтрак в Record</th><th>В Report (компания · кост-код)</th><th class="n">Завтрак в Report</th></tr>${cf.map(x=>{const b1=brk(x,br),b2=brk(x,bp),y=x.k+'@'+x.d;return`<tr><td>${esc(x.nm)}</td><td>${x.d?dmy(x.d):'—'}</td><td>${[...x.src].join(', ')}</td><td>${where('R',y,x.d)}</td><td class="n ${b1?'bad':''}">${R?b1:'—'}</td><td>${where('P',y,x.d)}</td><td class="n ${b2?'bad':''}">${P?b2:'—'}</td></tr>`}).join('')}</table></div>`:'','Takeaway и завтрак']);
   /* 3. больше одного приёма пищи */
   const mc={},add=(x,s)=>{const y=x.k+'@'+x.dt,m=mc[y]||(mc[y]={nm:x.nm,pk:x.k,dt:x.dt,o:new Set(),R:{b:0,t:0,l:0,d:0},P:{b:0,t:0,l:0,d:0}});m.o.add(x.o);m[s].b+=x.b;m[s].t+=x.t||0;m[s].l+=x.l;m[s].d+=x.d+(x.s||0)};
   R&&R.persons.forEach(p=>add(p,'R'));P&&P.persons.forEach(p=>add(p,'P'));
-  const dk=(k,m)=>m.pk+'|'+[...m.o].sort().join('|'),dpa=Object.entries(mc).filter(([,m])=>['b','t','l','d'].some(k=>m.R[k]+m.P[k]>1)),dp=dpa.filter(([k,m])=>!DIS.has(dk(k,m))),hid=dpa.length-dp.length,
+  const dk=(k,m)=>m.pk+'|'+[...m.o].sort().join('|'),dpa=Object.entries(mc).filter(([,m])=>['b','t','l','d'].some(k=>m.R[k]+m.P[k]>1)),dpv=dpa.filter(([k,m])=>!DIS.has(dk(k,m)));dpv.forEach(([,m])=>bump(m.dt));
+  const dp=dpv.filter(([,m])=>inD(m.dt)),hid=dpa.length-dpv.length,
     cell=(m,k)=>{const x=m.R[k],y=m.P[k];return x+y>1?`<td class="bad">${R?`Record ${x}`:''}${R&&P?' + ':''}${P?`Report ${y}`:''} = ${x+y}</td>`:'<td></td>'};
   cards.push(['ck3',dp.length?'er':'ok','Больше одного приёма пищи','Record и Report складываются, стейк считается как ужин. Если это тёзки — жми «Устранено»',dp.length,'чел.',
-    (dp.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>Компания</th><th>Завтрак</th><th>Take away</th><th>Обед</th><th>Ужин</th><th></th></tr>${dp.map(([k,m])=>`<tr><td>${esc(m.nm)}</td><td>${m.dt||'—'}</td><td>${[...m.o].map(esc).join(', ')}</td>${['b','t','l','d'].map(k=>cell(m,k)).join('')}<td><button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(k,m))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button></td></tr>`).join('')}</table></div>`:'')+(hid?`<div class="note">Скрыто как «разные люди»: <b>${hid}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Больше одного приёма']);
+    (dp.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>В Record (компания · кост-код)</th><th>В Report (компания · кост-код)</th><th>Завтрак</th><th>Take away</th><th>Обед</th><th>Ужин</th><th></th></tr>${dp.map(([k,m])=>`<tr><td>${esc(m.nm)}</td><td>${m.dt?dmy(m.dt):'—'}</td><td>${where('R',m.pk+'@'+m.dt,m.dt)}</td><td>${where('P',m.pk+'@'+m.dt,m.dt)}</td>${['b','t','l','d'].map(k=>cell(m,k)).join('')}<td><button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(k,m))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button></td></tr>`).join('')}</table></div>`:'')+(hid?`<div class="note">Скрыто как «разные люди»: <b>${hid}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Больше одного приёма']);
+  const strip=ALLD.length>1?`<div class="note dnote">Замечания по дням (кост-коды, takeaway, больше одного приёма). Нажмите на день, чтобы смотреть только его.</div><div class="dchips dsel"><button class="dchip ${Object.keys(dayN).length?'er':'ok'} ${DAYSEL?'':'on'}" data-day=""><b>Все</b><i>${Object.values(dayN).reduce((a,b)=>a+b,0)||'✓'}</i></button>${ALLD.map(d=>`<button class="dchip ${dayN[d]?'er':'ok'} ${DAYSEL===d?'on':''}" data-day="${d}" title="${dmy(d)}"><b>${+d.slice(8)}</b><i>${dayN[d]||'✓'}</i></button>`).join('')}</div>`:'';
   /* 4. итоги внутри файлов */
   const ni=fs.reduce((a,x)=>a+x.iss.length,0);
   cards.push(['ck4',ni?'er':'ok','Итоги внутри файлов','Люди = Total компаний = Grand Total',ni,'расх.',
@@ -157,7 +171,7 @@ function render(){
     <div class="sbs">${big('Record','記録',T.R,'r')}<span class="pl">＋</span>${big('Report','報告',T.P,'p')}<span class="pl">＝</span>${big('Всего','合計',TT,'tt')}</div>
     <div class="sc"><table><tr><th></th>${cl.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Всего приёмов</th></tr>${row('Record',R&&(k=>gv(R,k)),'r')}${row('Report',P&&(k=>gv(P,k)),'p')}${row('Всего',k=>gv(R,k)+gv(P,k),'tt')}</table></div>
     ${OKS.length?`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>保存 Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>`:''}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!R||!P?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
-  $('#res').innerHTML=h+`<div class="tiles">${tl}</div>`+cards.map(c=>ck(c[0],c[1],c[2],c[3],c[4],c[5],c[6])).join('')+sumry;fx(fs,ER)
+  $('#res').innerHTML=h+strip+`<div class="tiles">${tl}</div>`+cards.map(c=>ck(c[0],c[1],c[2],c[3],c[4],c[5],c[6])).join('')+sumry;fx(fs,ER)
 }
 
 /* ---------- копия / сброс справочника ---------- */
@@ -317,7 +331,8 @@ function renderV(){
 }
 
 /* ---------- события ---------- */
-document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a],[data-go]');if(!t)return;
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a],[data-go],[data-day]');if(!t)return;
+  if(t.dataset.day!==undefined){DAYSEL=t.dataset.day;render();return}
   if(t.dataset.go){const el=document.getElementById(t.dataset.go);if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
   if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','r','s0','s1','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));return}
   const a=t.dataset.a;
