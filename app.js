@@ -14,7 +14,8 @@ const IDB={db:null,
  open(){return new Promise((ok,no)=>{const r=indexedDB.open('meals_app',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;ok()};r.onerror=()=>no(r.error)})},
  all(){return new Promise((ok,no)=>{const o={},r=this.db.transaction('kv').objectStore('kv').openCursor();r.onsuccess=()=>{const c=r.result;if(c){o[c.key]=c.value;c.continue()}else ok(o)};r.onerror=()=>no(r.error)})},
  set(k,v){return new Promise((ok,no)=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onerror=()=>no(t.error)})},
- del(k){return new Promise((ok,no)=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=()=>no(t.error)})}};
+ del(k){return new Promise((ok,no)=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=()=>no(t.error)})},
+ get(k){return new Promise((ok,no)=>{const r=this.db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}};
 /* Хранилище сводной. Сюда подключается Firebase: достаточно заменить load/save */
 const DB={async save(i,days){const c=CAMPS[i];if(!window.FB||!FB.user)throw new Error('нужно войти в систему');await FB.saveDays(c.col,days);return{...(SUMS[c.id]||{}),...days}}};
 /* доступ к городкам: ids = ['perm'] / ['kerege'] / null (все) */
@@ -24,7 +25,9 @@ window.setAccess=ids=>{const ok=i=>!ids||ids.includes(CAMPS[i].id);
   if(!ok(CUR))CUR=CAMPS.findIndex((_,i)=>ok(i));
   $('#camp').value=CUR;$('#camp').closest('.bar').classList.toggle('hid',!!ids&&ids.length<2);
   document.querySelector('[data-t="c"]').click();render()};
-window.onFB=(days,dis)=>{SUMS=days||{};SMS={};DIS=new Set(dis||[]);render()};
+window.onFB=(days,dis)=>{SUMS=days||{};SMS={};DIS=new Set(dis||[]);
+  if(!(window.FB&&FB.user)&&(MF.size||BD)){MF=new Map();BD=null;VER++}
+  render();loadSess()};
 const reidx=()=>{rk=new Set(ref.map(x=>kk(x.o,x.c)));RO=new Map();RC=new Map();
   ref.forEach(x=>{(RO.get(x.o)||RO.set(x.o,[]).get(x.o)).push(x.c);(RC.get(x.c)||RC.set(x.c,[]).get(x.c)).push(x.o)})};
 const saveDis=async()=>{try{await IDB.set('dis',{list:[...DIS]});if(window.FB&&FB.user)await FB.saveDis([...DIS]);render()}catch(e){msg('Не сохранилось: '+(e.message||e),'er')}};
@@ -36,7 +39,7 @@ async function init(){
     if(!o.meta){if(o.ref&&!ref.some(x=>x.o===KAZN)){ref.push(...KAZ0.map(c=>({o:KAZN,c})));await IDB.set('ref',{list:ref})}await IDB.set('meta',{kaz:1})}
     if(o.dis)DIS=new Set(o.dis.list||[]);
     if(o.alias)ALI=new Set(o.alias.list||[]);
-    reidx();ready=true;render()
+    reidx();ready=true;render();loadSess()
   }catch(e){msg('Не удалось открыть хранилище браузера: '+(e.message||e),'er')}
 }
 
@@ -212,7 +215,29 @@ const saveAli=async()=>{try{await IDB.set('alias',{list:[...ALI]})}catch(e){msg(
 async function loadMeals(files){
   if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
   for(const f of files){try{const o=await parse(f);if(!o.dates.length)throw new Error('в файле не найдена дата');MF.set(o.kind+'|'+o.dates.join(','),o)}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
-  msg(er.join(' | '),er.length?'er':'');VER++;renderV()
+  msg(er.join(' | '),er.length?'er':'');VER++;renderV();saveSess()
+}
+function mkBD(name,L){
+  const byName=new Map(),byLow=new Map(),byTok=new Map(),tokI=new Map();
+  L.forEach(l=>(byName.get(l.k)||byName.set(l.k,[]).get(l.k)).push(l));
+  for(const k of byName.keys()){byLow.set(k.toLowerCase(),k);byTok.set(tkey(k),k);nk(k).split(' ').forEach(t=>(tokI.get(t)||tokI.set(t,[]).get(t)).push(k))}
+  return{name,L,byName,byLow,byTok,tokI,orgs:new Set(L.map(l=>l.o)),dates:new Set(L.length?Object.keys(L[0].v):[]),ppl:byName.size}
+}
+/* ---------- сохранение сеанса сверки (в браузере, отдельно для каждого аккаунта) ---------- */
+const SK=()=>'sess:'+((window.FB&&FB.user&&FB.user.uid)||'anon'),fmtAt=t=>new Date(t).toLocaleString('ru',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+function sessInfo(t,txt){const e=$('#vss');if(e)e.textContent=t?`${txt||'Сохранено'}: ${fmtAt(t)}. Хранится в этом браузере.`:'Сохранённого сеанса нет.'}
+async function saveSess(){
+  if(!ready||!(window.FB&&FB.user))return;
+  try{if(!MF.size&&!BD){await IDB.del(SK());sessInfo(0);return}
+    const at=Date.now();await IDB.set(SK(),{at,mf:[...MF.values()],bd:BD?{name:BD.name,L:BD.L}:null});sessInfo(at)
+  }catch(e){msg('Не удалось сохранить сеанс: '+(e.message||e),'er')}
+}
+async function loadSess(){
+  if(!ready||!(window.FB&&FB.user)||MF.size||BD)return;
+  try{const o=await IDB.get(SK());if(!o){sessInfo(0);return}
+    MF=new Map((o.mf||[]).map(x=>[x.kind+'|'+x.dates.join(','),x]));BD=o.bd?mkBD(o.bd.name,o.bd.L):null;VER++;renderV();
+    sessInfo(o.at,'Сеанс восстановлен');msg(`Сеанс восстановлен: файлов питания ${MF.size}${BD?', Breakdown загружен':''}`,'ok')
+  }catch(e){msg('Не удалось восстановить сеанс: '+(e.message||e),'er')}
 }
 async function loadBD(f){
   try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),A=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null});
@@ -231,11 +256,8 @@ async function loadBD(f){
       const g=r[ic];if(g==null||g===''||nm==null)continue;
       const v={};for(const j in dc)v[dc[j]]=Number(r[j])===1?1:0;
       L.push({o:org,n:nm,k:bconv(nm),c:String(g),v});orgs.add(org)}
-    const byName=new Map(),byLow=new Map(),byTok=new Map(),tokI=new Map();
-    L.forEach(l=>(byName.get(l.k)||byName.set(l.k,[]).get(l.k)).push(l));
-    for(const k of byName.keys()){byLow.set(k.toLowerCase(),k);byTok.set(tkey(k),k);nk(k).split(' ').forEach(t=>(tokI.get(t)||tokI.set(t,[]).get(t)).push(k))}
-    BD={name:f.name,L,byName,byLow,byTok,tokI,orgs,dates:new Set(Object.values(dc)),ppl:byName.size};
-    msg(`Breakdown прочитан: ${L.length} строк, ${BD.ppl} человек`,'ok');VER++;renderV()
+    BD=mkBD(f.name,L);
+    msg(`Breakdown прочитан: ${L.length} строк, ${BD.ppl} человек`,'ok');VER++;renderV();saveSess()
   }catch(e){BD=null;msg('Breakdown: '+(e.message||e),'er');VER++;renderV()}
 }
 const lev=(a,b)=>{if(Math.abs(a.length-b.length)>3)return 9;const p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let d=p[0];p[0]=i;for(let j=1;j<=b.length;j++){const t=p[j];p[j]=Math.min(p[j]+1,p[j-1]+1,d+(a[i-1]===b[j-1]?0:1));d=t}}return p[b.length]};
@@ -314,8 +336,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
     DB.save(i0,DY).then(r=>{SUMS[cp.id]=r;msg(`Сохранено в сводную ${cp.name}: ${n} дн.`,'ok');render()}).catch(e=>msg('Не сохранилось: '+(e.message||e),'er'))}
   else if(a==='pickm')$('#fmf').click();
   else if(a==='pickb')$('#fbd').click();
-  else if(a==='cm'){MF.clear();VER++;renderV()}
-  else if(a==='cbd'){BD=null;VER++;renderV()}
+  else if(a==='cm'){MF.clear();VER++;renderV();saveSess()}
+  else if(a==='cbd'){BD=null;VER++;renderV();saveSess()}
+  else if(a==='newsess'){if(confirm('Очистить все загруженные файлы и сохранённый сеанс?')){MF.clear();BD=null;VER++;renderV();saveSess();msg('Начато заново','ok')}}
+  else if(a==='endsess'){(async()=>{await saveSess();msg('Сеанс сохранён. При следующем входе всё восстановится.','ok');const lo=$('#lo');if(lo&&window.FB&&FB.user)setTimeout(()=>lo.click(),900)})()}
   else if(a==='ali'){const x=(window._AL||{})[t.dataset.k];if(x){x.bs.forEach(b=>ALI.add(x.a+'\u0001'+b));saveAli()}}
   else if(a==='ipick')$('#fx').click();
   else if(a==='impadd'&&IMP){const n=IMP.fresh.length;ref.push(...IMP.fresh.map(x=>({o:x.o,c:x.c})));IMP=null;saveRef();msg(`Добавлено в справочник: ${n}`,'ok')}
