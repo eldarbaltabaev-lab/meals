@@ -7,6 +7,8 @@ const kk=(o,c)=>o+'\u0001'+c,nk=s=>String(s??'').toLowerCase().replace(/ё/g,'е
 const F=['b','t','l','d','nl','p','s'],COLS=[['b','завтрак'],['t','take away'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed'],['s','стейк'],['n','Nb Meals']];
 let ref=[],rk=new Set(),RO=new Map(),RC=new Map(),FILES={R:null,P:null},ready=false,DIS=new Set(),SUMS={},SMS={},CUR=0;
 const CAMPS=[{id:'perm',name:'Permanent',col:'days'},{id:'kerege',name:'Kerege',col:'days_kerege'},{id:'turan',name:'Turan',col:'days_turan'}],KAL=o=>/^kaz[_ ]?minerals/i.test(String(o));
+const KINDS=['ref','exc','nres','alias','dis'];let SET={},DIRTY=new Set(),LOCAL=null,ACCESSIDS=null,LASTSYNC=0,LASTERR=null,FLUSHING=null;
+const cid=()=>CAMPS[CUR].id,mkSet=()=>({ref:SEED.map(x=>({...x})),exc:[],nres:[],alias:[],dis:[]}),ST=()=>SET[cid()]||(SET[cid()]=mkSet());
 const msg=(t,c)=>{$('#msg').className=c||'mu';$('#msg').textContent=t};
 
 /* ---------- хранилище справочника (IndexedDB) ---------- */
@@ -24,16 +26,50 @@ window.setAccess=ids=>{const ok=i=>!ids||ids.includes(CAMPS[i].id);
   $('#camp').innerHTML=CAMPS.map((c,i)=>ok(i)?`<option value="${i}">${c.name}</option>`:'').join('');
   if(!ok(CUR))CUR=CAMPS.findIndex((_,i)=>ok(i));
   $('#camp').value=CUR;$('#camp').closest('.bar').classList.toggle('hid',!!ids&&ids.length<2);
-  document.querySelector('[data-t="c"]').click();render()};
-window.onFB=(days,dis)=>{SUMS=days||{};SMS={};DIS=new Set(dis||[]);
-  if(!(window.FB&&FB.user)&&(MF.size||BD||AUX.length)){MF=new Map();BD=null;AUX=[];VER++}
-  render();loadSess()};
+  ACCESSIDS=ids;activate(cid());document.querySelector('[data-t="c"]').click();render()};
+window.onFB=(days,dis,sets)=>{SUMS=days||{};SMS={};
+  if(sets)adoptSets(sets,dis||[]);
+  if(!(window.FB&&FB.user)){SET={};DIRTY.clear();ref=SEED.map(x=>({...x}));reidx();EXC.length=0;NRES.length=0;ALI=new Set();DIS=new Set();if(MF.size||BD||AUX.length){MF=new Map();BD=null;AUX=[]}VER++;setSync('ok')}
+  render();renderLists();loadSess()};
 const reidx=()=>{rk=new Set(ref.map(x=>kk(x.o,x.c)));RO=new Map();RC=new Map();
   ref.forEach(x=>{(RO.get(x.o)||RO.set(x.o,[]).get(x.o)).push(x.c);(RC.get(x.c)||RC.set(x.c,[]).get(x.c)).push(x.o)})};
-const saveDis=async()=>{try{await IDB.set('dis',{list:[...DIS]});if(window.FB&&FB.user)await FB.saveDis([...DIS]);render()}catch(e){msg('Не сохранилось: '+(e.message||e),'er')}};
-const saveRef=async()=>{try{await IDB.set('ref',{list:ref});reidx();render()}catch(e){msg('Не сохранилось: '+(e.message||e),'er')}};
+const saveDis=async()=>{ST().dis=[...DIS];await push('dis');render()};
+const saveRef=async()=>{ST().ref=ref.map(x=>({...x}));reidx();await push('ref');render()};
+/* ---------- сервер: справочник, исключения, не проживающие, пары «считать одинаковыми», «устранено» ----------
+   Для каждого городка свои данные: users/{uid}/settings/{вид}_{городок}. Сервер главный, браузер хранит копию (IndexedDB). */
+const allowedCamps=()=>CAMPS.filter(c=>!ACCESSIDS||ACCESSIDS.includes(c.id));
+function activate(id){const S=SET[id];if(!S)return;ref=(S.ref||[]).map(x=>({...x}));reidx();EXC.length=0;EXC.push(...(S.exc||[]).map(x=>({...x})));NRES.length=0;NRES.push(...(S.nres||[]).map(x=>({...x})));ALI=new Set(S.alias||[]);DIS=new Set(S.dis||[]);VER++}
+function setSync(st){const e=$('#sync');if(!e)return;const logged=!!(window.FB&&FB.user);
+  const T={ok:['ok','Сохранено на сервере',(LASTSYNC?'Последнее сохранение: '+fmtAt(LASTSYNC)+'. ':'')+'Нажмите, чтобы обновить данные с сервера.'],busy:['busy','Сохраняю…','Идёт запись на сервер'],err:['err',`Не сохранено: ${DIRTY.size}. Повторить`,'Изменения пока только в браузере. Нажмите, чтобы повторить. '+(LASTERR?String(LASTERR.code||LASTERR.message||LASTERR):'')],off:['err','Нет связи: пока в браузере','Изменения отправятся на сервер, когда связь появится.']}[st]||['ok','Сохранено на сервере',''];
+  e.className='chipx sync '+T[0]+(logged?'':' hid');e.textContent=T[1];e.title=T[2]}
+async function push(kind,camp){camp=camp||cid();const S=SET[camp];if(!S)return;
+  try{await IDB.set(kind+'_'+camp,{list:S[kind]})}catch(e){}
+  if(!(window.FB&&FB.user))return;DIRTY.add(camp+':'+kind);return flush()}
+async function flush(){
+  if(!(window.FB&&FB.user)||!DIRTY.size)return;if(FLUSHING)return FLUSHING;
+  FLUSHING=(async()=>{try{
+    if(typeof navigator!=='undefined'&&navigator.onLine===false){setSync('off');return}
+    setSync('busy');let bad=0;
+    for(let pass=0;pass<3&&DIRTY.size;pass++){bad=0;for(const it of [...DIRTY]){const[camp,kind]=it.split(':');try{await FB.saveSet(camp,kind,SET[camp][kind]);DIRTY.delete(it)}catch(e){bad++;LASTERR=e}}if(bad)break}
+    if(!bad)LASTSYNC=Date.now();setSync(bad?'err':'ok')
+  }finally{FLUSHING=null}})();return FLUSHING}
+const KIND_RU={ref:'справочник',exc:'исключения',nres:'не проживающие',alias:'пары «считать одинаковыми»',dis:'«устранено»'};
+function adoptSets(sets,legDis){
+  const ids=allowedCamps().map(c=>c.id),prim=ids[0],L=LOCAL||{},mig=[];
+  const leg={ref:L.ref&&L.ref.list,exc:L.exc&&L.exc.list,nres:L.nores&&L.nores.list,alias:L.alias&&L.alias.list,dis:(L.dis&&L.dis.list&&L.dis.list.length)?L.dis.list:legDis};
+  ids.forEach(id=>{const S=SET[id]||(SET[id]={}),srv=sets[id]||{};
+    KINDS.forEach(k=>{
+      if(srv[k]){S[k]=srv[k];IDB.set(k+'_'+id,{list:S[k]}).catch(()=>{});return}
+      let v=L[k+'_'+id]&&L[k+'_'+id].list;
+      if(!v&&id===prim&&leg[k]&&(k==='ref'||leg[k].length)){v=leg[k];mig.push(k)}
+      if(!v)v=k==='ref'?SEED.map(x=>({...x})):[];
+      S[k]=v;DIRTY.add(id+':'+k)})});
+  if(!ids.includes(cid()))CUR=Math.max(0,CAMPS.findIndex(c=>c.id===prim));
+  activate(cid());
+  if(mig.length)msg('Первый вход после обновления: данные из этого браузера ('+mig.map(k=>KIND_RU[k]).join(', ')+') записаны на сервер для городка '+CAMPS.find(c=>c.id===prim).name,'ok');
+  flush()}
 async function init(){
-  try{await IDB.open();const o=await IDB.all();
+  try{await IDB.open();const o=await IDB.all();LOCAL=o;
     for(const k in o)if(/^d_|^kaz$/.test(k))await IDB.del(k);
     if(o.ref)ref=o.ref.list||[];else{ref=SEED.map(x=>({...x}));await IDB.set('ref',{list:ref})}
     if(!o.meta){if(o.ref&&!ref.some(x=>x.o===KAZN)){ref.push(...KAZ0.map(c=>({o:KAZN,c})));await IDB.set('ref',{list:ref})}await IDB.set('meta',{kaz:1})}
@@ -115,6 +151,7 @@ const fdates=x=>x.dates.length>2?`${dmy(x.dates[0]).slice(0,5)} – ${dmy(x.date
 const fx=(fs,ER)=>{const s=fs.map(x=>x.name+x.persons.length).join('|')+'|'+ER,ch=s!==SIG;SIG=s;$('#res').classList.toggle('stamp',ch);if(!ch)return;
   document.querySelectorAll('.sb b[data-n]').forEach(e=>{const n=+e.dataset.n;if(!n)return;const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/900);e.textContent=Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})};
 function render(){
+  const hc=$('#hcamp');if(hc){const lg=!!(window.FB&&FB.user);hc.classList.toggle('hid',!lg);hc.textContent='Городок: '+CAMPS[CUR].name}document.querySelectorAll('[data-camp]').forEach(e=>{e.textContent=CAMPS[CUR].name});
   const R=FILES.R,P=FILES.P,fs=[R,P].filter(Boolean);
   $('#rc').textContent=`Записей: ${ref.length}`;
   const qq=nk($('#q').value),RL=ref.map((x,i)=>({...x,i})).filter(x=>!qq||nk(x.o+' '+x.c).includes(qq));
@@ -235,7 +272,7 @@ let MF=new Map(),BD=null,ALI=new Set(),VON=false,VER=0,VSIG='',AUX=[];
 const EXC=[],NRES=[],LST=l=>l==='e'?EXC:NRES,LNM={e:'Исключения',n:'Не проживающие'};
 const bconv=n=>String(n??'').replace(/,/g,' ').replace(/\s+/g,' ').trim(),tkey=n=>nk(bconv(n)).split(' ').sort().join(' '),dmy=d=>d.split('-').reverse().join('.');
 const lkey=x=>tkey(x.n)+'|'+loose(x.o)+'|'+loose(x.k||'');
-const saveL=async l=>{try{await IDB.set(l==='e'?'exc':'nores',{list:LST(l)})}catch(e){msg('Не сохранилось: '+(e.message||e),'er')}VER++;renderV();renderLists()};
+const saveL=async l=>{const k=l==='e'?'exc':'nres';ST()[k]=LST(l).map(x=>({...x}));await push(k);VER++;renderV();renderLists()};
 function addL(l,items,quick){const A=LST(l),have=new Set(A.map(lkey));let n=0;
   items.forEach(x=>{x={n:(x.n||'').trim(),o:(x.o||'').trim(),k:(x.k||'').trim(),c:(x.c||'').trim()};if(!x.n&&(l==='n'||(!x.o&&!x.k)))return;if(have.has(lkey(x)))return;have.add(lkey(x));A.push(x);n++});
   if(!n)return msg('Ничего нового: такие записи уже есть','wr');
@@ -253,7 +290,7 @@ function findAux(nm,dt){let best=null;const rank={ok:4,tol:3,nd:2,abs:1};
     if(!best||rank[st]>rank[best.st])best={vg:A.name,st}}
   return best}
 async function loadAux(files){if(!ready)return msg('Хранилище ещё не готово','er');for(const f of files)await loadBD(f,true)}
-const saveAli=async()=>{try{await IDB.set('alias',{list:[...ALI]})}catch(e){msg('Не сохранилось: '+(e.message||e),'er')}VER++;renderV()};
+const saveAli=async()=>{ST().alias=[...ALI];await push('alias');VER++;renderV()};
 async function loadMeals(files){
   if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
   for(const f of files){try{const o=await parse(f);if(!o.dates.length)throw new Error('в файле не найдена дата');MF.set(o.kind+'|'+o.dates.join(','),o)}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
@@ -411,12 +448,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   else if(a==='impx'){IMP=null;renderImp()}
   else if(a==='tpl')xlsDl('calculator_template.xlsx',[['Компания','Кост-код'],['TOO EXAMPLE COMPANY','03-1-02-00000-26'],['TOO SECOND COMPANY','KMM-ITE-GEN-00']])
   else if(a==='xp')xlsDl('calculator_'+new Date().toISOString().slice(0,10)+'.xlsx',[['Компания','Кост-код'],...ref.map(x=>[x.o,x.c])])
+  else if(a==='syncnow'){if(DIRTY.size)flush();else if(window.FB&&FB.user){setSync('busy');FB.pull().then(()=>{LASTSYNC=Date.now();setSync('ok');msg('Данные обновлены с сервера','ok')}).catch(e=>{LASTERR=e;setSync('err');msg('Не удалось обновить: '+(e.message||e),'er')})}}
   else if(a==='bk')backup();else if(a==='rs')$('#fr').click();else if(a==='rr')resetRef()
 });
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.l&&t.dataset.f){const x=LST(t.dataset.l)[+t.dataset.i];if(x){x[t.dataset.f]=t.value.trim();saveL(t.dataset.l)}return}
   if(/^sm\d$/.test(t.id)){const i=+t.id.slice(2);SMS[CAMPS[i].id]=t.value;renderSum(i);return}
-  if(t.id==='camp'){CUR=+t.value;try{localStorage.setItem('camp',CUR)}catch(e){}render();return}
+  if(t.id==='camp'){CUR=+t.value;try{localStorage.setItem('camp',CUR)}catch(e){}activate(cid());render();renderLists();return}
   if(t.dataset.f){const x=ref[+t.dataset.i];if(x){x[t.dataset.f]=t.value.trim();saveRef()}}
   else if(t.id==='fi'){load([...t.files]);t.value=''}
   else if(t.id==='fmf'){loadMeals([...t.files]);t.value=''}
@@ -432,4 +470,5 @@ dz.addEventListener('drop',e=>load([...e.dataTransfer.files]));
 [['#dzm',f=>loadMeals(f)],['#dzb',f=>f[0]&&loadBD(f[0])],['#dzx',f=>loadAux(f)]].forEach(([id,fn])=>{const z=$(id);['dragover','dragenter'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.add('dr')}));['dragleave','drop'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.remove('dr')}));z.addEventListener('drop',e=>fn([...e.dataTransfer.files]))});
 try{CUR=Math.min(+localStorage.getItem('camp')||0,CAMPS.length-1)}catch(e){}
 $('#camp').innerHTML=CAMPS.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('');$('#camp').value=CUR;
+if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('online',()=>flush());window.addEventListener('offline',()=>setSync('off'))}
 render();init();
