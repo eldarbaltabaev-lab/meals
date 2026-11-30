@@ -189,3 +189,11 @@ details.vs .cnt.n{background:var(--mu)}
 .dchip.on{box-shadow:0 0 0 2px var(--ai2);background:var(--hv)}
 .dsel{margin-bottom:6px}.dnote{margin-top:14px}
 .sc td .er,.sc td .mu{font-size:13px}
+
+/* ---- исключения, не проживающие, другие ВГ ---- */
+.chipb{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;transition:border-color .15s,background .15s}.chipb:hover{border-color:var(--shu);background:var(--tint)}
+.chipx{border:0;background:transparent;color:var(--shu);cursor:pointer;font:inherit;margin-left:8px;padding:0 2px}
+.hint{font-size:13.5px;margin:0 0 8px}
+details.bulk{margin-top:12px}details.bulk>summary{cursor:pointer;font-weight:700}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--pp);border:1px solid var(--bd);border-radius:4px;padding:10px 14px;resize:vertical}
+textarea:focus{outline:0;border-color:var(--shu);box-shadow:0 0 0 3px var(--tint)}

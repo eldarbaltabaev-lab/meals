@@ -12,9 +12,13 @@ const CATS={
  org:{t:'Компания не совпадает',  fg:'FFB25A14',bg:'FFFDE6D2',d:'Компания в файле питания не совпадает с компанией в Breakdown'},
  cc :{t:'Кост-код не совпадает',  fg:'FF5B3B8C',bg:'FFEDE4F5',d:'Кост-код в файле питания не совпадает с кост-кодом в Breakdown'},
  ab :{t:'Нет на вахте',           fg:'FF27345A',bg:'FFDCE6F5',d:'Питание есть, а в Breakdown нет единицы ни в этот день, ни за день до или после'},
+ oa :{t:'Нет на вахте (другой ВГ)',fg:'FF27345A',bg:'FFDCE6F5',d:'Человек есть в Breakdown другого ВГ, но в этот день (и за ±1 день) там не отмечен'},
+ ox :{t:'Проживает в другом ВГ',   fg:'FF3B7556',bg:'FFE3F1E9',d:'Нет в нашем Breakdown, но найден в Breakdown другого ВГ: принято (не ошибка)'},
+ nr :{t:'Не проживает у нас',      fg:'FF3B7556',bg:'FFE3F1E9',d:'Человек из списка «Не проживающие»: питается у нас, живёт не у нас (не ошибка)'},
+ ex :{t:'Исключение',              fg:'FF3B7556',bg:'FFE3F1E9',d:'В Breakdown на вахте, питания нет, но так и должно быть: человек из списка «Исключения»'},
  tol:{t:'Допуск ±1 день',         fg:'FF666A72',bg:'FFEFEDE6',d:'Принято по допуску: отчёт проживания закрывается в 15:00 (для справки)'},
  nm :{t:'В Breakdown, питания нет',fg:'FF666A72',bg:'FFEFEDE6',d:'Человек на вахте по Breakdown, а в файлах питания его нет (для справки)'}};
-const ORD=['nf','nv','org','cc','ab','tol','nm'];
+const ORD=['nf','nv','org','cc','ab','oa','ox','nr','ex','tol','nm'],INFO=['ox','nr','ex','tol','nm'];
 const thin=c=>({style:'thin',color:{argb:c||C.bd}}),fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}});
 const box=c=>({top:thin(c),left:thin(c),bottom:thin(c),right:thin(c)});
 const font=o=>({name:FN,size:11,color:{argb:C.ink},...(o||{})});
@@ -46,6 +50,14 @@ function collect(R){
       err.push({...base('cc',x.p),field:'Кост-код',a:x.p.c,b:bc,note:more.length?'Другие коды этой компании в Breakdown: '+more.join(', '):''})});
     r.ab.forEach(x=>err.push({...base('ab',x.p),field:'Присутствие',a:'Питание есть',b:'Нет единицы за ±1 день',nd:1,
       note:'В Breakdown нет отметки 1 ни в этот день, ни за день до, ни за день после'}));
+    r.oa.forEach(x=>err.push({...base('oa',x.p),field:'Присутствие',a:'Питание есть',b:'Другой ВГ: '+x.vg+', нет единицы',nd:1,
+      note:'Человек найден в Breakdown другого ВГ, но в этот день и за ±1 день там не отмечен'}));
+    r.ox.forEach(x=>inf.push({...base('ox',x.p),field:'Проживание',a:'Питание есть',b:'Другой ВГ: '+x.vg,nd:1,
+      note:x.st==='tol'?'Единица в Breakdown другого ВГ за ±1 день':x.st==='nd'?'Этого числа нет в Breakdown другого ВГ, присутствие не проверено':'Единица в Breakdown другого ВГ'}));
+    r.nr.forEach(x=>inf.push({...base('nr',x.p),field:'Проживание',a:'Питание есть',b:'Не проживает у нас',nd:1,
+      note:'В списке «Не проживающие»'+(x.e.c?': '+x.e.c:'')}));
+    r.ex.forEach(x=>{const L=BD.byName.get(x.k)||[],l=L.find(z=>z.v[r.dt]===1)||L[0]||{};
+      inf.push({dt:r.dt,cat:'ex',nm:x.k,s:'—',o:l.o||'',field:'Присутствие',a:'Питания в файлах нет',b:'На вахте (единица)',nd:1,note:'Исключение: '+(x.e.c||'питания быть не должно')})});
     r.tol.forEach(x=>inf.push({...base('tol',x.p),field:'Присутствие',a:'Питание есть',b:'Единица: '+x.w,nd:1,note:'Принято по допуску ±1 день (выселение до 15:00)'}));
     r.noMeal.forEach(k=>{const L=BD.byName.get(k)||[],l=L.find(z=>z.v[r.dt]===1)||L[0]||{};
       inf.push({dt:r.dt,cat:'nm',nm:k,s:'—',o:l.o||'',field:'Присутствие',a:'Питания в файлах нет',b:'На вахте (единица)',nd:1,note:l.c?'Кост-код в Breakdown: '+l.c:''})})
@@ -113,7 +125,7 @@ function build(){
   mf.forEach(o=>o.dates.forEach(d=>(dts.get(d)||dts.set(d,new Set()).get(d)).add(o.kind)));
   const D=[...dts.keys()].sort();if(!D.length)throw new Error('в файлах питания не найдено ни одной даты');
   const R=D.map(checkDay),[err,inf]=collect(R);
-  const cnt=k=>R.reduce((a,r)=>a+(k==='org'?r.cntOrg:r[k].length),0),bad=R.filter(r=>r.n).length,all=R.reduce((a,r)=>a+r.n,0);
+  const cnt=k=>R.reduce((a,r)=>a+(k==='org'?r.cntOrg:r[k].length),0),val=k=>R.reduce((a,r)=>a+(k==='org'?r.cntOrg:k==='nm'?r.noMeal.length:r[k].length),0),bad=R.filter(r=>r.n).length,all=R.reduce((a,r)=>a+r.n,0);
   const per=dmy(D[0])+' – '+dmy(D[D.length-1]),now=new Date().toLocaleString('ru',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
   const wb=new ExcelJS.Workbook();wb.creator='Проверка отчётов по питанию';wb.created=new Date();
 
@@ -133,8 +145,8 @@ function build(){
   kpi(11,13,'ВСЕГО ЗАМЕЧАНИЙ',all,all?C.shu:C.ok,all?C.erBg:C.okBg);
 
   let row=8;band(ws,row++,N,'Замечания по видам');
-  ['nf','nv','org','cc','ab','tol','nm'].forEach(k=>{
-    const K=CATS[k],v=k==='tol'?R.reduce((a,r)=>a+r.tol.length,0):k==='nm'?R.reduce((a,r)=>a+r.noMeal.length,0):cnt(k),isInf=k==='tol'||k==='nm';
+  ['nf','nv','org','cc','ab','oa','ox','nr','ex','tol','nm'].forEach(k=>{
+    const K=CATS[k],v=val(k),isInf=INFO.includes(k);
     ws.mergeCells(row,1,row,3);ws.mergeCells(row,5,row,N);
     const a=ws.getCell(row,1),n=ws.getCell(row,4),d=ws.getCell(row,5);a.value=K.t;n.value=v;d.value=K.d;
     for(let c=1;c<=N;c++)ws.getCell(row,c).border=box();
@@ -148,7 +160,7 @@ function build(){
   ws.getRow(row).height=34;const hr=row;row++;
   const Z='0;-0;"·"';
   R.forEach(r=>{
-    const v=[dObj(r.dt),wd(r.dt),r.tot,r.src.R,r.src.P,r.on,r.nf.length,r.nv.length,r.cntOrg,r.cc.length,r.ab.length,r.n,r.n?'✗ Есть замечания':'✓ В порядке'];
+    const v=[dObj(r.dt),wd(r.dt),r.tot,r.src.R,r.src.P,r.on,r.nf.length,r.nv.length,r.cntOrg,r.cc.length,r.ab.length+r.oa.length,r.n,r.n?'✗ Есть замечания':'✓ В порядке'];
     v.forEach((x,i)=>{const c=ws.getCell(row,i+1);c.value=x;
       const isErr=i>=6&&i<=10&&x>0;
       if(i===0)S(c,{f:{bold:true},al:{horizontal:'center'},b:box(),nf:'dd.mm.yyyy',bg:C.paper});
@@ -164,7 +176,7 @@ function build(){
   for(let c=3;c<=N;c++){const x=ws.getCell(row,c),a=ws.getCell(hr+1,c).address,b=ws.getCell(row-1,c).address;
     if(c===6){x.value='';S(x,{bg:C.ai,b:x.border});continue}
     if(c===13){x.value=bad+' дн. с замеч.';S(x,{f:{bold:true,color:{argb:'FFFFFFFF'}},bg:bad?C.shu:C.ok,al:{horizontal:'center'},b:x.border});continue}
-    x.value={formula:`SUM(${a}:${b})`,result:R.reduce((s,r)=>s+[0,0,r.tot,r.src.R,r.src.P,0,r.nf.length,r.nv.length,r.cntOrg,r.cc.length,r.ab.length,r.n][c-1],0)};
+    x.value={formula:`SUM(${a}:${b})`,result:R.reduce((s,r)=>s+[0,0,r.tot,r.src.R,r.src.P,0,r.nf.length,r.nv.length,r.cntOrg,r.cc.length,r.ab.length+r.oa.length,r.n][c-1],0)};
     S(x,{f:{bold:true,color:{argb:'FFFFFFFF'}},bg:C.ai,al:{horizontal:'center'},b:x.border,nf:Z})}
   ws.getRow(row).height=24;row+=2;
 
@@ -176,7 +188,7 @@ function build(){
   if(one('R').length)nt.push(['wr','Только Record (нет Report): '+one('R').join(', ')]);
   if(one('P').length)nt.push(['wr','Только Report (нет Record): '+one('P').join(', ')]);
   const nb=D.filter(d=>!BD.dates.has(d));if(nb.length)nt.push(['wr','Этих чисел нет в Breakdown, присутствие не проверено: '+nb.map(d=>d.slice(8)).join(', ')]);
-  nt.push(['',`Допуск ±1 день: отчёт проживания закрывается в 15:00, поэтому питание за день до или после отметки в Breakdown не считается ошибкой. Такие случаи вынесены на лист «Справочно».`]);
+  nt.push(['',`Допуск ±1 день: отчёт проживания закрывается в 15:00, поэтому питание за день до или после отметки в Breakdown не считается ошибкой. Такие случаи вынесены на лист «Справочно». Там же: люди из списков «Исключения» и «Не проживающие», а также жители других ВГ.`]);
   nt.push(['','Лист «Замечания» содержит все ошибки одной таблицей: её можно фильтровать по дате, категории, компании и человеку. Отличающиеся символы выделены красным; пробелы показаны точкой (·), пустое значение знаком ∅.']);
   band(ws,row++,N,'Примечания');
   nt.forEach(([k,txt])=>{ws.mergeCells(row,1,row,N);const c=ws.getCell(row,1);c.value=txt;
@@ -187,8 +199,20 @@ function build(){
 
   /* === остальные листы === */
   flat(wb,'Замечания','Замечания по сверке',`Период: ${per}   ·   Замечаний: ${err.length}   ·   Фильтры в заголовке таблицы`,err,C.shu,'✓ Замечаний нет: все люди, компании и кост-коды совпали с Breakdown');
-  flat(wb,'Справочно','Для справки (не ошибки)',`Допуск ±1 день и люди на вахте без питания   ·   Строк: ${inf.length}`,inf,C.kin,'Для справки ничего нет');
+  flat(wb,'Справочно','Для справки (не ошибки)',`Допуск ±1 день, исключения, не проживающие, другие ВГ и люди на вахте без питания   ·   Строк: ${inf.length}`,inf,C.kin,'Для справки ничего нет');
+  listSheet(wb,'Исключения','Исключения','Есть в Breakdown, а питания быть не должно   ·   Записей: '+EXC.length,EXC,C.ok);
+  listSheet(wb,'Не проживающие','Не проживающие','Питаются у нас, но живут не у нас   ·   Записей: '+NRES.length,NRES,C.ok);
   return{wb,D}
+}
+function listSheet(wb,name,title,sub,A,tab){
+  const N=4,ws=wb.addWorksheet(name,{properties:{tabColor:{argb:tab}},views:[{showGridLines:false,state:'frozen',ySplit:4}]});
+  ws.columns=[6,38,38,56].map(width=>({width}));head(ws,N,title,sub);
+  ['№','ФИО','Компания','Комментарий'].forEach((t,i)=>{const c=ws.getCell(4,i+1);c.value=t;S(c,{f:{bold:true,color:{argb:'FFFFFFFF'}},bg:C.ai,al:{horizontal:'center'},b:{top:thin(C.ai),left:thin(C.ai),right:thin(C.ai),bottom:{style:'medium',color:{argb:C.kin}}}})});
+  ws.getRow(4).height=26;
+  if(!A.length){ws.mergeCells(5,1,5,N);const c=ws.getCell(5,1);c.value='Список пуст';S(c,{f:{color:{argb:C.mu}},al:{horizontal:'center'}});ws.getRow(5).height=26}
+  A.forEach((x,i)=>{const r=ws.getRow(5+i),bg=i%2?C.zb:C.paper;
+    [i+1,x.n||'(вся компания)',x.o||'—',x.c||''].forEach((v,j)=>{const c=r.getCell(j+1);c.value=v;S(c,{bg,b:box(),al:{wrapText:true,horizontal:j===0?'center':'left'},f:j===1?{bold:true}:{}})});r.height=22});
+  page(ws,4)
 }
 
 document.addEventListener('click',async e=>{
