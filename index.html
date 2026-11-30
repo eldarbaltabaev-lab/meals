@@ -17,7 +17,7 @@
       <div><h1>Проверка отчётов по питанию</h1><p class="jp" lang="ja">食事日報チェック</p></div></div>
     <div class="hb"><button id="lo" class="bt ghost hid" title="Выйти" aria-label="Выйти">⏻</button><button class="bt ghost" data-a="sk" title="Лепестки сакуры: вкл/выкл" aria-label="Лепестки сакуры">✿</button><button class="bt ghost" data-a="th" title="Сменить тему: день или ночь" aria-label="Сменить тему">◐</button></div>
   </div>
-  <nav class="tabs" id="tabs" aria-label="Разделы"><button data-t="c" class="on"><span class="k" lang="ja">検</span>Проверка</button><button data-t="v"><span class="k" lang="ja">照</span>Сверка</button><button data-t="e"><span class="k" lang="ja">例</span>Исключения</button><button data-t="n"><span class="k" lang="ja">外</span>Не проживающие</button><button data-t="r"><span class="k" lang="ja">帳</span>Справочник</button><button data-t="s0"><span class="k" lang="ja">表</span>Сводная Permanent</button><button data-t="s1"><span class="k" lang="ja">表</span>Сводная Kerege</button><button data-t="h"><span class="k" lang="ja">助</span>Справка</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Разделы"><button data-t="c" class="on"><span class="k" lang="ja">検</span>Проверка</button><button data-t="v"><span class="k" lang="ja">照</span>Сверка</button><button data-t="e"><span class="k" lang="ja">例</span>Исключения</button><button data-t="n"><span class="k" lang="ja">外</span>Не проживающие</button><button data-t="r"><span class="k" lang="ja">帳</span>Справочник</button><button data-t="s0"><span class="k" lang="ja">表</span>Сводная Permanent</button><button data-t="s1"><span class="k" lang="ja">表</span>Сводная Kerege</button><button data-t="s2"><span class="k" lang="ja">表</span>Сводная Turan</button><button data-t="h"><span class="k" lang="ja">助</span>Справка</button></nav>
 </header>
 <main>
 <div id="msg" role="status"></div>
@@ -39,6 +39,7 @@
 
 <section id="p-s0" class="hid"><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm0"></label></div><div id="sumpg0"></div></section>
 <section id="p-s1" class="hid"><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm1"></label></div><div id="sumpg1"></div></section>
+<section id="p-s2" class="hid"><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm2"></label></div><div id="sumpg2"></div></section>
 <section id="p-v" class="hid">
 <div class="card"><h2>Сверка с Breakdown <span class="jp2" lang="ja">照合</span></h2><p class="mu">Загрузите по два файла (Record и Report) за каждый день месяца, начиная с 1 числа, затем файл Breakdown by Company (проживание). Сайт сверит компании, имена и кост-коды и выдаст результат по каждому числу.</p></div>
 <div class="vgrid">
@@ -74,20 +75,81 @@
 <div class="bar"><button class="bt" data-a="bk">Скачать копию</button><button class="bt" data-a="rs">Восстановить из копии</button><button class="bt" data-a="rr">Сбросить к исходному</button><input type="file" id="fr" accept=".json" class="hid"></div></div>
 </section>
 <section id="p-h" class="hid help">
-<div class="card"><h2>Как пользоваться <span class="jp2" lang="ja">使い方</span></h2><p class="mu">Приложение проверяет ежедневные отчёты по питанию и складывает итоги дня в сводную таблицу. Весь путь — четыре шага.</p></div>
-<div class="hs"><b class="no">1</b><div><h3>Загрузите файлы</h3><p>На вкладке «Проверка» перетащите в рамку файлы <b>Meals Sheet Record</b> и <b>Meals report by company</b> (.xlsx или .xls) или нажмите «Выбрать файлы». Какой это файл, сайт определяет сам. Новый файл того же типа заменяет прежний. Файлы читаются в браузере и никуда не отправляются.</p><p>Можно загрузить <b>только Record</b> или только Report: когда второго файла нет, проверки по нему просто пропускаются.</p></div></div>
-<div class="hs"><b class="no">2</b><div><h3>Посмотрите результат проверки</h3><p>Под файлами появятся плитки, по одной на проверку. Печать <b>合</b> значит «в порядке», <b>否</b> значит «есть замечания». Нажмите на плитку, чтобы перейти к подробностям.</p><ul><li><b>Кост-коды и компании.</b> Название и кост-код сверяются со справочником символ в символ. Красным подсвечено, чем отличается строка. Если пара верная, нажмите «Добавить в справочник».</li><li><b>Takeaway и завтрак.</b> У тех, у кого есть takeaway, завтрака быть не должно.</li><li><b>Больше одного приёма пищи.</b> Record и Report складываются, стейк считается ужином. Если это тёзки, нажмите «Устранено».</li><li><b>Итоги внутри файлов.</b> Сумма по людям должна совпадать с Total по компаниям и с Grand Total.</li></ul></div></div>
-<div class="hs"><b class="no">3</b><div><h3>Сохраните день в сводную</h3><p>Внизу страницы блок «Итоги» с кнопкой <b>«Сохранить в сводную»</b>. Она включается, когда в файлах ровно одна дата, замечаний нет и итоги по блокам сходятся с Grand Total. Если что-то мешает, причина написана рядом с кнопкой.</p><p>Дата берётся из столбца Date или «Дата». Если там её нет, сайт берёт дату из имени файла и помечает это на карточке файла.</p><p><b>Важно:</b> сохранение перезаписывает день целиком. Когда у вас есть оба файла, загружайте оба сразу, иначе данные второго файла затрутся.</p></div></div>
-<div class="hs"><b class="no">4</b><div><h3>Откройте сводную</h3><p>На вкладке сводной выберите месяц. Таблиц три: <b>Contractors</b>, <b>KAL</b> (компании KAZ Minerals) и общая <b>KAL + Contractors</b>. Воскресенья подсвечены, справа сумма по строке, внизу строка TOTAL.</p></div></div>
-<div class="card"><h2>Сверка с Breakdown</h2><p>Вкладка «Сверка» сравнивает питание с проживанием за весь месяц. Для каждого дня она проверяет, что человек из файлов питания есть в Breakdown, отмечен там единицей в этот день или за день до или после (отчёт проживания закрывается в 15:00, поэтому человек мог позавтракать до выселения или прийти после 15:00), а его компания и кост-код совпадают один в один. Загруженное сохраняется автоматически, а кнопка «Завершить сеанс» сохраняет и выходит из аккаунта: при следующем входе файлы и Breakdown вернутся на место, заново грузить не нужно (данные хранятся в этом браузере). Кнопка «Экспорт в Excel» скачивает оформленный отчёт: лист «Итог» (сводка и результат по дням), «Замечания» (все ошибки одной таблицей с фильтрами, отличия выделены красным) и «Справочно». Если одна и та же компания в файлах и в Breakdown пишется по-разному (например, KAZ_Minerals_Aktogay и KAZ MINERALS AKTOGAY), нажмите «Считать одинаковыми»: сайт запомнит пару.</p></div>
-<div class="card"><h2>Исключения, не проживающие и другие ВГ</h2><p><b>Исключения.</b> Если в Breakdown человек есть, а питания у него быть не должно, внесите его на вкладке «Исключения» (или нажмите на его имя в блоке «Для справки» на сверке; для кост-кода есть кнопка «В исключения» в таблице «Кост-код не совпадает»). <b>Не проживающие.</b> Люди, которые питаются у нас, но живут не у нас, вносятся на вкладке «Не проживающие» (или нажатием на имя в блоке «Нет в Breakdown»). <b>Другие ВГ.</b> Загрузите на «Сверке» Breakdown соседних ВГ: питающиеся у нас жители этих городков будут приняты и подписаны как «Другой ВГ». Если человек есть в Breakdown другого ВГ, но в этот день там не отмечен, это будет замечанием. Всё это попадает в Excel-отчёт.</p><p class="mu">Списки хранятся в этом браузере, как и справочник.</p></div>
-<div class="card"><h2>Справочник компаний</h2><p>Вкладка «Справочник» хранит список «компания — кост-код». Добавлять можно вручную или импортом из Excel: в первом столбце компания, во втором кост-код. Перед добавлением сайт покажет, что изменится.</p><p class="mu">Справочник хранится в этом браузере. Периодически нажимайте «Скачать копию», чтобы не потерять его и перенести на другой компьютер.</p></div>
-<div class="card"><h2>Аккаунты и городки</h2><p>Каждый аккаунт привязан к своему городку (Permanent или Kerege) и видит только свои данные. Чужая сводка недоступна.</p></div>
-<div class="card"><h2>Частые вопросы</h2>
-<details><summary>Кнопка «Сохранить в сводную» неактивна</summary><p>Прочитайте причину рядом с кнопкой. Обычно это не загружены файлы, в файлах больше одной даты, остались замечания в проверках или итоги не сходятся с Grand Total.</p></details>
-<details><summary>Пишет «дата не найдена»</summary><p>Сайт не нашёл дату ни в столбце Date, ни в имени файла. Добавьте дату в имя файла в виде 02.11.2026 и загрузите его заново.</p></details>
-<details><summary>Разные люди с одинаковым именем попали в «Больше одного приёма»</summary><p>Нажмите «Устранено» у этой строки. Сайт запомнит, что это разные люди. Вернуть все скрытые можно кнопкой «Вернуть все».</p></details>
-<details><summary>Как поменять тему или отключить лепестки</summary><p>В правом верхнем углу кнопка ◐ переключает день и ночь, а ✿ включает и выключает лепестки сакуры.</p></details></div>
+<div class="card hero"><h2>Справка <span class="jp2" lang="ja">使い方</span></h2>
+<p>Приложение проверяет ежедневные отчёты по питанию, сверяет их с проживанием (Breakdown) за месяц и складывает итоги дней в сводные таблицы по городкам. Всё считается в браузере, файлы никуда не отправляются.</p>
+<div class="dchips hnav"><button class="dchip" data-go="h-start"><b>1</b><i>Быстрый старт</i></button><button class="dchip" data-go="h-tabs"><b>2</b><i>Вкладки</i></button><button class="dchip" data-go="h-checks"><b>3</b><i>Замечания</i></button><button class="dchip" data-go="h-rules"><b>4</b><i>Правила</i></button><button class="dchip" data-go="h-data"><b>5</b><i>Данные</i></button><button class="dchip" data-go="h-faq"><b>6</b><i>Вопросы</i></button></div></div>
+
+<div id="h-start" class="hh"><h2>Быстрый старт <span class="jp2" lang="ja">始め方</span></h2></div>
+<div class="hs"><b class="no">1</b><div><h3>Загрузите файлы дня</h3><p>Вкладка «Проверка». Перетащите в рамку <b>Meals Sheet Record</b> и <b>Meals report by company</b> (.xlsx или .xls). Тип файла определяется сам. Можно загрузить только один из двух, тогда проверки по второму пропускаются. Месячный Record (Details за период) проверяется по каждому дню отдельно.</p></div></div>
+<div class="hs"><b class="no">2</b><div><h3>Разберите замечания</h3><p>Под файлами появятся плитки с печатями: <b>合</b> всё в порядке, <b>否</b> есть замечания. Нажмите на плитку, чтобы перейти к подробностям. Если дней несколько, над плитками есть ряд дней: нажмите на число, чтобы смотреть только его.</p></div></div>
+<div class="hs"><b class="no">3</b><div><h3>Сохраните день в сводную</h3><p>Выберите городок в верхней строке («Городок для сохранения»). Внизу страницы, в блоке «Итоги», нажмите <b>«Сохранить в сводную»</b>. Кнопка включается, когда в файлах ровно одна дата, замечаний нет и итоги сходятся с Grand Total. Если что-то мешает, причина написана рядом.</p><p><b>Важно:</b> сохранение перезаписывает день целиком. Если у вас оба файла, загружайте оба сразу.</p></div></div>
+<div class="hs"><b class="no">4</b><div><h3>Сверьте месяц с проживанием</h3><p>Вкладка «Сверка». Шаг 1: файлы питания за все дни месяца. Шаг 2: файл Breakdown. Необязательно: Breakdown других ВГ. Сайт покажет замечания по каждому числу, а кнопка «Экспорт в Excel» выгрузит оформленный отчёт.</p></div></div>
+
+<div id="h-tabs" class="hh"><h2>Что где находится <span class="jp2" lang="ja">案内</span></h2></div>
+<div class="hg">
+<div class="hc"><span class="k" lang="ja">検</span><h3>Проверка</h3><p>Файлы одного дня или месяца. Четыре проверки, итоги Record / Report и сохранение дня в сводную.</p></div>
+<div class="hc"><span class="k" lang="ja">照</span><h3>Сверка</h3><p>Питание против проживания за месяц. Замечания по каждому числу, Breakdown других ВГ, экспорт в Excel, сохранение сеанса.</p></div>
+<div class="hc"><span class="k" lang="ja">例</span><h3>Исключения</h3><p>Кто есть в Breakdown, но питаться не должен, и коды, которые принимаются как верные. Поля: ФИО, компания, кост-код, комментарий.</p></div>
+<div class="hc"><span class="k" lang="ja">外</span><h3>Не проживающие</h3><p>Кто питается у нас, но живёт не у нас. Поля те же. Эти люди не считаются «нет в Breakdown».</p></div>
+<div class="hc"><span class="k" lang="ja">帳</span><h3>Справочник</h3><p>Список «компания — кост-код» для первой проверки. Ручное добавление, импорт из Excel, выгрузка, копия.</p></div>
+<div class="hc"><span class="k" lang="ja">表</span><h3>Сводные</h3><p>По вкладке на городок: Permanent, Kerege, Turan. Три таблицы месяца и внизу сводка по файлам Record и Report.</p></div>
+<div class="hc"><span class="k" lang="ja">◐</span><h3>Кнопки сверху</h3><p>◐ день и ночь, ✿ лепестки сакуры, ⏻ выход. Видна только вкладка вашего городка.</p></div>
+</div>
+
+<div id="h-checks" class="hh"><h2>Что означают замечания <span class="jp2" lang="ja">意味</span></h2></div>
+<div class="card"><h3>Вкладка «Проверка»</h3><div class="sc"><table><tr><th>Проверка</th><th>Что проверяется</th><th>Что делать</th></tr>
+<tr><td><b>Кост-коды и компании</b></td><td>Пара «компания — кост-код» из файла должна быть в справочнике символ в символ. Сайт пишет, что именно не так: код, название или обе части, и красным показывает отличие.</td><td>Если пара верная, нажмите «Добавить в справочник». Если опечатка, исправьте её в файле.</td></tr>
+<tr><td><b>Takeaway и завтрак</b></td><td>У человека с takeaway не должно быть завтрака. Takeaway берётся из Record и с листа Take away в Report.</td><td>Исправьте завтрак в файле. В таблице видно, где именно он стоит.</td></tr>
+<tr><td><b>Больше одного приёма</b></td><td>Один человек не может иметь два завтрака, два обеда и так далее. Record и Report складываются, стейк считается ужином.</td><td>Если это тёзки или однофамильцы, нажмите «Устранено», сайт запомнит.</td></tr>
+<tr><td><b>Итоги внутри файлов</b></td><td>Сумма по людям = Total по компаниям = Grand Total. Также Nb Meals должен равняться числу приёмов у человека.</td><td>Найдите расхождение по таблице и поправьте файл.</td></tr></table></div></div>
+<div class="card"><h3>Вкладка «Сверка»: замечания (красные)</h3><div class="sc"><table><tr><th>Замечание</th><th>Что значит</th><th>Что делать</th></tr>
+<tr><td><span class="cnt">Нет в Breakdown</span></td><td>Имя из файла питания не найдено в Breakdown. Показаны компания и кост-код из файла и похожие имена.</td><td>Исправьте имя. Если человек живёт не у нас, нажмите на его имя: он попадёт в «Не проживающие» вместе с компанией и кост-кодом. Если он из другого ВГ, загрузите Breakdown этого ВГ.</td></tr>
+<tr><td><span class="cnt">Имя записано иначе</span></td><td>Человек найден, но регистр, порядок слов, запятая или пробел отличаются. Показаны файл, компания и кост-код в файле, оба написания и данные из Breakdown.</td><td>Приведите имя к написанию в Breakdown.</td></tr>
+<tr><td><span class="cnt">Компания не совпадает</span></td><td>Компания в файле питания и в Breakdown записана по-разному.</td><td>Если это одна компания, нажмите «Считать одинаковыми»: пара запомнится.</td></tr>
+<tr><td><span class="cnt">Кост-код не совпадает</span></td><td>Код в файле не совпадает с кодом человека в Breakdown.</td><td>Исправьте код. Если расхождение допустимо, нажмите «В исключения».</td></tr>
+<tr><td><span class="cnt">Нет на вахте</span></td><td>Питание есть, а в Breakdown нет единицы ни в этот день, ни за день до, ни за день после.</td><td>Проверьте проживание человека в этот период.</td></tr>
+<tr><td><span class="cnt">Нет на вахте (другой ВГ)</span></td><td>Человек найден в Breakdown другого ВГ, но в эти дни там тоже не отмечен.</td><td>Проверьте проживание в том ВГ.</td></tr></table></div></div>
+<div class="card"><h3>Вкладка «Сверка»: принято и не считается ошибкой (серые блоки)</h3><div class="sc"><table><tr><th>Блок</th><th>Почему принято</th></tr>
+<tr><td><b>Допуск ±1 день</b></td><td>Отчёт проживания закрывается в 15:00: человек мог позавтракать до выселения или прийти после 15:00. Единица за день до или после засчитывается.</td></tr>
+<tr><td><b>Проживают в другом ВГ</b></td><td>Нет в нашем Breakdown, но есть в загруженном Breakdown другого ВГ в этот день (или за ±1 день). Подписано названием файла.</td></tr>
+<tr><td><b>Не проживают у нас</b></td><td>Человек внесён во вкладку «Не проживающие» (с учётом компании и кост-кода, если они указаны).</td></tr>
+<tr><td><b>Исключения</b></td><td>В Breakdown на вахте, питания нет, но так должно быть: человек или компания внесены во вкладку «Исключения».</td></tr>
+<tr><td><b>Исключения по кост-коду</b></td><td>Кост-код в файле не совпал с Breakdown, но есть исключение именно с этим кодом.</td></tr>
+<tr><td><b>Для справки: на вахте, питания нет</b></td><td>Просто список. Если так и должно быть, нажмите на имя: человек попадёт в «Исключения».</td></tr></table></div></div>
+
+<div id="h-rules" class="hh"><h2>Правила и допуски <span class="jp2" lang="ja">規則</span></h2></div>
+<div class="card"><ul class="rl">
+<li><b>Стейк = ужин.</b> В проверках и в сводной стейк считается как ужин.</li>
+<li><b>Record + Report.</b> «Всего» в итогах равно сумме Grand Total обоих файлов. Завтраки берутся из Report, остальное в основном из Record.</li>
+<li><b>Блоки KAL и Contractors.</b> Компании KAZ Minerals (в том числе KAZ_Minerals_Aktogay) идут в блок KAL, все остальные в Contractors. В сводной есть третья таблица «KAL + Contractors».</li>
+<li><b>Одна дата.</b> Сохранить в сводную можно только день, когда в файлах ровно одна дата и даты Record и Report совпадают. Дата берётся из столбца Date. Если её нет, из имени файла.</li>
+<li><b>Ночной обед.</b> Ведётся в городке <b>Turan</b>: если в файле есть столбец с «Night» или «ночной» в названии, он считается отдельно и входит в Nb Meals. В сводной Turan для него отдельная строка. В других городках ночной обед не сохраняется: сайт предупредит.</li>
+<li><b>Допуск ±1 день</b> применяется только к проживанию (сверка с Breakdown).</li>
+<li><b>Совпадение имён</b> в сверке не зависит от регистра, порядка слов и запятых. Кост-код и компания сравниваются символ в символ.</li>
+<li><b>Месячный Record.</b> Можно загрузить Record за весь период: проверка идёт по каждому дню, а сохранить в сводную можно только по одному дню.</li></ul></div>
+
+<div id="h-data" class="hh"><h2>Где хранятся данные <span class="jp2" lang="ja">保存</span></h2></div>
+<div class="card"><div class="sc"><table><tr><th>Что</th><th>Где</th><th>Доступно</th></tr>
+<tr><td>Сводные таблицы городков</td><td>Облако</td><td>Только владельцу аккаунта, с любого компьютера</td></tr>
+<tr><td>Скрытые «Устранено» (тёзки)</td><td>Облако и браузер</td><td>Только владельцу аккаунта</td></tr>
+<tr><td>Справочник компаний</td><td>Этот браузер</td><td>На другом компьютере будет свой. Переносится через «Скачать копию»</td></tr>
+<tr><td>Исключения и не проживающие</td><td>Этот браузер</td><td>На другом компьютере будут свои</td></tr>
+<tr><td>Пары «Считать одинаковыми»</td><td>Этот браузер</td><td>На другом компьютере будут свои</td></tr>
+<tr><td>Файлы сверки и Breakdown (сеанс)</td><td>Этот браузер, отдельно для каждого аккаунта</td><td>Восстанавливаются при входе; кнопка «Завершить сеанс» сохраняет и выходит</td></tr></table></div>
+<p class="mu" style="margin-top:12px">Не очищайте данные сайта в настройках браузера: вместе с ними исчезнут справочник, исключения и сеанс. Периодически скачивайте копию справочника.</p></div>
+<div class="card"><h3>Аккаунты и городки</h3><p>Каждый аккаунт привязан к своему городку: <b>Permanent</b>, <b>Kerege</b> или <b>Turan</b>. Он видит только свою сводную и свой выбор в «Городок для сохранения». Данные разных аккаунтов друг друга не затрагивают.</p></div>
+
+<div id="h-faq" class="hh"><h2>Частые вопросы <span class="jp2" lang="ja">質問</span></h2></div>
+<div class="card"><details><summary>Кнопка «Сохранить в сводную» неактивна</summary><p>Прочитайте причину рядом с кнопкой: не загружены файлы, в файлах больше одной даты, даты Record и Report разные, остались замечания, итоги по блокам не сходятся с Grand Total, либо в файле ночной обед, а выбран не Turan.</p></details>
+<details><summary>Пишет «дата не найдена»</summary><p>Нет даты ни в столбце Date, ни в имени файла. Добавьте дату в имя файла в виде 02.11.2026 и загрузите заново.</p></details>
+<details><summary>Тёзки попали в «Больше одного приёма»</summary><p>Нажмите «Устранено» у строки. Вернуть все скрытые можно кнопкой «Вернуть все».</p></details>
+<details><summary>Человек питается у нас, а живёт в другом ВГ</summary><p>Загрузите Breakdown этого ВГ на вкладке «Сверка» (блок «Breakdown других ВГ»). Можно несколько файлов. Если человека там нет в эти дни, будет замечание «Нет на вахте (другой ВГ)».</p></details>
+<details><summary>Человек вообще не живёт у нас, но питается</summary><p>Нажмите на его имя в блоке «Нет в Breakdown» или внесите его на вкладке «Не проживающие». Компания и кост-код подставятся из файла.</p></details>
+<details><summary>В Breakdown человек есть, а питания нет, и так надо</summary><p>Внесите его во вкладку «Исключения». Можно целую компанию или кост-код: оставьте ФИО пустым.</p></details>
+<details><summary>Одна компания в файлах и в Breakdown пишется по-разному</summary><p>Например, KAZ_Minerals_Aktogay и KAZ MINERALS AKTOGAY. Нажмите «Считать одинаковыми»: сайт запомнит пару.</p></details>
+<details><summary>Что внутри Excel-отчёта сверки</summary><p>Лист «Итог» (плитки, виды замечаний, результат по дням), «Замечания» (все ошибки одной таблицей с фильтрами, отличия красным), «Справочно» (принятое), а также копии списков «Исключения» и «Не проживающие».</p></details>
+<details><summary>Как поменять тему или отключить лепестки</summary><p>В правом верхнем углу: ◐ переключает день и ночь, ✿ включает и выключает лепестки.</p></details>
+<details><summary>Excel не скачивается</summary><p>Для оформления отчёта нужна библиотека из интернета. Проверьте соединение и обновите страницу.</p></details></div>
 </section>
 </main>
 <footer class="ft"><b aria-hidden="true">終</b>食事日報チェック</footer>
@@ -102,12 +164,12 @@ try{
 const [{initializeApp},A,S]=await Promise.all([import(U('app')),import(U('auth')),import(U('firestore'))]);
 const app=initializeApp({apiKey:"AIzaSyBq_luXBBw9WlsVB0AJAl4gfzkmubRQNXM",authDomain:"meals-b7377.firebaseapp.com",projectId:"meals-b7377",storageBucket:"meals-b7377.firebasestorage.app",messagingSenderId:"648306044693",appId:"1:648306044693:web:c74e759df279c05a4a031c"}),auth=A.getAuth(app),db=S.getFirestore(app);
 const FB=window.FB={user:null,
- async saveDays(col,days){const uid=auth.currentUser.uid;await Promise.all(Object.entries(days).map(([d,v])=>S.setDoc(S.doc(db,'users',uid,col,d),{kal:v.kal,con:v.con,at:S.serverTimestamp()})))},
+ async saveDays(col,days){const uid=auth.currentUser.uid;await Promise.all(Object.entries(days).map(([d,v])=>S.setDoc(S.doc(db,'users',uid,col,d),{kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null,at:S.serverTimestamp()})))},
  async saveDis(list){await S.setDoc(S.doc(db,'users',auth.currentUser.uid,'settings','dis'),{list})},
- async pull(){const uid=auth.currentUser.uid,days={};for(const c of CAMPS){days[c.id]={};(await S.getDocs(S.collection(db,'users',uid,c.col))).forEach(d=>{const v=d.data();days[c.id][d.id]={kal:v.kal,con:v.con}})}
+ async pull(){const uid=auth.currentUser.uid,days={};for(const c of CAMPS){days[c.id]={};(await S.getDocs(S.collection(db,'users',uid,c.col))).forEach(d=>{const v=d.data();days[c.id][d.id]={kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null}})}
   const ds=await S.getDoc(S.doc(db,'users',uid,'settings','dis'));if(auth.currentUser&&auth.currentUser.uid===uid)window.onFB&&onFB(days,ds.exists()?ds.data().list:[])}};
 /* ВПИШИТЕ email аккаунтов: какой аккаунт к какому городку относится */
-const ACCESS={'permanent@gmail.com':['perm'],'kerege@gmail.com':['kerege']};
+const ACCESS={'permanent@gmail.com':['perm'],'kerege@gmail.com':['kerege'],'turan@gmail.com':['turan']};
 A.onAuthStateChanged(auth,async u=>{FB.user=u;window.setAccess&&setAccess(u&&ACCESS[(u.email||'').toLowerCase()]||null);lg.classList.toggle('hid',!!u);$('#lo').classList.toggle('hid',!u);window.onFB&&onFB({},[]);
  if(u)try{await FB.pull()}catch(e){msg(e.code==='permission-denied'?'Нет доступа к базе: обнови правила Firestore (доступ к users/{uid})':'Не удалось загрузить сводную: '+(e.message||e),'er')}});
 $('#lgf').addEventListener('submit',async e=>{e.preventDefault();er.textContent='';$('#lb').disabled=true;

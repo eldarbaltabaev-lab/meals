@@ -4,9 +4,9 @@ const KAZ0=["870201","830301","860602","860302","870101","860502","860804","8609
 const KAZN='KAZ_Minerals_Aktogay',SEED=[...SEED0,...KAZ0.map(c=>({o:KAZN,c}))];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const kk=(o,c)=>o+'\u0001'+c,nk=s=>String(s??'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
-const F=['b','t','l','d','p','s'],COLS=[['b','завтрак'],['t','take away'],['l','обед'],['d','ужин'],['p','packed'],['s','стейк'],['n','Nb Meals']];
+const F=['b','t','l','d','nl','p','s'],COLS=[['b','завтрак'],['t','take away'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed'],['s','стейк'],['n','Nb Meals']];
 let ref=[],rk=new Set(),RO=new Map(),RC=new Map(),FILES={R:null,P:null},ready=false,DIS=new Set(),SUMS={},SMS={},CUR=0;
-const CAMPS=[{id:'perm',name:'Permanent',col:'days'},{id:'kerege',name:'Kerege',col:'days_kerege'}],KAL=o=>/^kaz[_ ]?minerals/i.test(String(o));
+const CAMPS=[{id:'perm',name:'Permanent',col:'days'},{id:'kerege',name:'Kerege',col:'days_kerege'},{id:'turan',name:'Turan',col:'days_turan'}],KAL=o=>/^kaz[_ ]?minerals/i.test(String(o));
 const msg=(t,c)=>{$('#msg').className=c||'mu';$('#msg').textContent=t};
 
 /* ---------- хранилище справочника (IndexedDB) ---------- */
@@ -72,9 +72,9 @@ async function parse(f){
   const h=A.findIndex(r=>r.some(c=>/cost ?code/i.test(c||'')));if(h<0)throw new Error('не найден заголовок таблицы (Cost Code)');
   const H=A[h].map(c=>String(c||'').toLowerCase()),rep=H.some(c=>/full name/.test(c)),ix=re=>H.findIndex(c=>re.test(c));
   const io=ix(/organization/),ic=ix(/cost ?code/),id=(i=>i>=0?i:ix(/date|дата/))(ix(/^(date|дата)/)),inm=Math.max(0,ix(/person name|full name/));
-  const X={b:rep?ix(/breakfast/):H.findIndex(c=>/breakfast/.test(c)&&!/take/.test(c)),t:rep?-1:ix(/take/),l:ix(/lunch/),d:H.findIndex(c=>/dinner|ужин/.test(c)&&!/st[ea]+ke?|стейк/.test(c)),p:ix(/packed/),s:ix(/st[ea]+ke?|стейк/),n:ix(/nb meals/)};
+  const X={b:rep?ix(/breakfast/):H.findIndex(c=>/breakfast/.test(c)&&!/take/.test(c)),t:rep?-1:ix(/take/),l:H.findIndex(c=>/lunch/.test(c)&&!/night|ночн/.test(c)),nl:H.findIndex(c=>/night|ночн/.test(c)),d:H.findIndex(c=>/dinner|ужин/.test(c)&&!/st[ea]+ke?|стейк|night|ночн/.test(c)),p:ix(/packed/),s:ix(/st[ea]+ke?|стейк/),n:ix(/nb meals/)};
   const num=(r,k)=>X[k]<0?0:(Number(r[X[k]])||0),g=(r,k)=>k==='n'||!rep?num(r,k):(X[k]<0?0:(r[X[k]]!=null&&r[X[k]]!==''?1:0));
-  const zr=()=>({b:0,t:0,l:0,d:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null;
+  const zr=()=>({b:0,t:0,l:0,d:0,nl:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null;
   for(const r of A.slice(h+1)){const o=r[io],nmv=String(r[inm]??'').trim(),os=o==null?'':String(o).trim(),hasD=r[id]!=null&&String(r[id]).trim()!=='';
     if(!os&&!nmv)continue;
     if(!os&&!hasD){/* итоги месячного формата: компания в столбце имени, организация пустая, даты нет */
@@ -158,10 +158,12 @@ function render(){
     fs.map(x=>`<div class="sub">${tag(x.kind)} ${x.iss.length?`<span class="er">расхождений: ${x.iss.length}</span><div class="why">${x.iss.map(esc).join('<br>')}</div>${x.tb}`:'<span class="ok">всё сходится</span>'}</div>`).join(''),'Итоги файлов']);
   const tl=cards.map((c,i)=>`<button class="tile ${c[1]}" data-go="${c[0]}" style="--d:${i*170}ms"><span class="seal">${SEALS[c[1]]}</span><span class="tt">${c[7]}</span><span class="tn">${c[1]==='ok'?'без замечаний':c[4]+' '+c[5]}</span></button>`).join('');
   /* посуточные итоги по блокам KAL / Contractors */
-  const DY={},zb=()=>({b:0,t:0,l:0,d:0,p:0}),bl=(dt,o)=>{const D=DY[dt]||(DY[dt]={kal:zb(),con:zb()});return KAL(o)?D.kal:D.con};
-  fs.forEach(x=>x.persons.forEach(p=>{if(!p.dt)return;const B=bl(p.dt,p.o);B.b+=p.b;B.l+=p.l;B.d+=p.d+(p.s||0);B.p+=p.p||0;if(R===x||x.kind==='R')B.t+=p.t||0}));
-  const OKS=Object.keys(DY),ER=gl.length+cf.length+dp.length+ni,CH=[['b','завтрак'],['t','takeaway'],['l','обед'],['d','ужин'],['p','packed']],ds=k=>OKS.reduce((a,x)=>a+DY[x].kal[k]+DY[x].con[k],0),gs=k=>[R,P].reduce((a,x)=>a+(x?x.gt[k]+(k==='d'?x.gt.s||0:0):0),0),BD=CH.filter(([k])=>ds(k)!==gs(k)),
-  why=!R&&!P?'Загрузите Record или Report':OKS.length!==1?'В файлах должна быть ровно одна дата (сейчас: '+OKS.length+')':R&&P&&R.dates.join()!==P.dates.join()?'Даты Record и Report разные':BD.length?'Итоги по блокам не сходятся с Grand Total: '+BD.map(([k,n])=>`${n} ${ds(k)} вместо ${gs(k)}`).join(', '):ER?`Сначала исправь замечания: ${ER}`:'';
+  const DY={},zb=()=>({b:0,t:0,l:0,d:0,nl:0,p:0}),bl=(dt,o)=>{const D=DY[dt]||(DY[dt]={kal:zb(),con:zb()});return KAL(o)?D.kal:D.con};
+  fs.forEach(x=>x.persons.forEach(p=>{if(!p.dt)return;const B=bl(p.dt,p.o);B.b+=p.b;B.l+=p.l;B.d+=p.d+(p.s||0);B.nl+=p.nl||0;B.p+=p.p||0;if(R===x||x.kind==='R')B.t+=p.t||0}));
+  /* итоги файлов по дню: сохраняются в сводную отдельно (сводка по Record и Report) */
+  {const ks=Object.keys(DY),pk=g=>({b:g.b,t:g.t||0,l:g.l,d:g.d+(g.s||0),nl:g.nl||0,p:g.p||0});if(ks.length===1){DY[ks[0]].rec=R?pk(R.gt):null;DY[ks[0]].rep=P?pk(P.gt):null}}
+  const OKS=Object.keys(DY),ER=gl.length+cf.length+dp.length+ni,CH=[['b','завтрак'],['t','takeaway'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed']],ds=k=>OKS.reduce((a,x)=>a+DY[x].kal[k]+DY[x].con[k],0),gs=k=>[R,P].reduce((a,x)=>a+(x?x.gt[k]+(k==='d'?x.gt.s||0:0):0),0),BD=CH.filter(([k])=>ds(k)!==gs(k)),
+  why=!R&&!P?'Загрузите Record или Report':OKS.length!==1?'В файлах должна быть ровно одна дата (сейчас: '+OKS.length+')':R&&P&&R.dates.join()!==P.dates.join()?'Даты Record и Report разные':CAMPS[CUR].id!=='turan'&&ds('nl')>0?'В файлах есть ночной обед: он ведётся только в сводной Turan (выберите городок Turan)':BD.length?'Итоги по блокам не сходятся с Grand Total: '+BD.map(([k,n])=>`${n} ${ds(k)} вместо ${gs(k)}`).join(', '):ER?`Сначала исправь замечания: ${ER}`:'';
   window._DY=DY;window._ER=ER;window._WHY=why;
   /* ---------- итоги: Grand Total Record / Report / всего ---------- */
   const tot=o=>o.n||F.reduce((a,k)=>a+o[k],0),AK=new Set();fs.forEach(x=>x.act.forEach(([k])=>AK.add(k)));
@@ -215,13 +217,17 @@ function renderSum(i0){const c=CAMPS[i0],el=$('#sumpg'+i0);if(!el)return;const S
   if(!ds.length){el.innerHTML='<div class="note">Пока нет данных. Загрузи отчёты на вкладке «Проверка» и нажми «Сохранить в сводную».</div>';return}
   if(!SMS[c.id])SMS[c.id]=ds[ds.length-1].slice(0,7);const SM=SMS[c.id];$('#sm'+i0).value=SM;
   const [Y,M]=SM.split('-').map(Number),nd=new Date(Y,M,0).getDate(),mn=new Date(Y,M-1,1).toLocaleString('en',{month:'long'}),
-  RW=[['b','Breakfast/Завтрак'],['t','TAKEAWAY'],['l','Lunch/Обед'],['d','Dinner/Ужин'],['p','Packed meals']],
+  RW=[['b','Breakfast/Завтрак'],['t','TAKEAWAY'],['l','Lunch/Обед'],['d','Dinner/Ужин'],...(c.id==='turan'?[['nl','Night lunch/Ночной обед']]:[]),['p','Packed meals']],
   key=i=>`${SM}-${String(i).padStart(2,'0')}`,sun=i=>new Date(Y,M-1,i).getDay()===0,I=[...Array(nd)].map((_,i)=>i+1),
-  blk=(ttl,get,cls)=>{const G=I.map(i=>get(key(i))),tot=g=>g?RW.reduce((a,[k])=>a+g[k],0):null;
+  blk=(ttl,get,cls)=>{const G=I.map(i=>get(key(i))),tot=g=>g?RW.reduce((a,[k])=>a+(g[k]||0),0):null;
    return`<section class="pvb ${cls}"><h3>${ttl} ${mn} ${Y} ${c.name}</h3><div class="sc"><table class="pv"><tr class="dh"><th>Date</th>${I.map(i=>`<th class="${sun(i)?'su':''}">${i}</th>`).join('')}<th class="n">Σ</th></tr>
-   ${RW.map(([k,n])=>`<tr><th class="rl">${n}</th>${G.map((g,j)=>`<td class="${k==='d'&&sun(j+1)?'sd':''}">${g?g[k]:''}</td>`).join('')}<td class="n sm">${G.reduce((a,g)=>a+(g?g[k]:0),0)}</td></tr>`).join('')}
+   ${RW.map(([k,n])=>`<tr><th class="rl">${n}</th>${G.map((g,j)=>`<td class="${k==='d'&&sun(j+1)?'sd':''}">${g?(g[k]??''):''}</td>`).join('')}<td class="n sm">${G.reduce((a,g)=>a+(g?(g[k]||0):0),0)}</td></tr>`).join('')}
    <tr class="tr"><th class="rl">TOTAL</th>${G.map(g=>`<td>${g?tot(g):0}</td>`).join('')}<td class="n sm">${G.reduce((a,g)=>a+(g?tot(g):0),0)}</td></tr></table></div></section>`};
-  el.innerHTML=blk('Contractors',d=>SUM[d]&&SUM[d].con,'c1')+blk('KAL',d=>SUM[d]&&SUM[d].kal,'c2')+blk('KAL + Contractors',d=>SUM[d]&&RW.reduce((o,[k])=>(o[k]=SUM[d].kal[k]+SUM[d].con[k],o),{}),'c3')}
+  el.innerHTML=blk('Contractors',d=>SUM[d]&&SUM[d].con,'c1')+blk('KAL',d=>SUM[d]&&SUM[d].kal,'c2')+blk('KAL + Contractors',d=>SUM[d]&&RW.reduce((o,[k])=>(o[k]=(SUM[d].kal[k]||0)+(SUM[d].con[k]||0),o),{}),'c3')+
+   (ds.some(d=>SUM[d].rec||SUM[d].rep)?`<div class="pvh"><h2>Сводка по файлам Record и Report</h2><p class="mu">Итоги Grand Total каждого файла по дням. Данные есть только за дни, сохранённые после добавления этой сводки.</p></div>`+
+    blk('Record',d=>SUM[d]&&SUM[d].rec,'c1')+blk('Report',d=>SUM[d]&&SUM[d].rep,'c2')+
+    blk('Record + Report',d=>SUM[d]&&(SUM[d].rec||SUM[d].rep)&&RW.reduce((o,[k])=>(o[k]=((SUM[d].rec||{})[k]||0)+((SUM[d].rep||{})[k]||0),o),{}),'c3'):
+    `<div class="pvh"><h2>Сводка по файлам Record и Report</h2><p class="mu">Пока пусто. Появится после того, как вы сохраните день в сводную: итоги Record и Report сохраняются отдельно.</p></div>`)}
 
 /* ---------- сверка с Breakdown (проживание) ---------- */
 let MF=new Map(),BD=null,ALI=new Set(),VON=false,VER=0,VSIG='',AUX=[];
@@ -369,7 +375,7 @@ function renderV(){
 document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a],[data-go],[data-day]');if(!t)return;
   if(t.dataset.day!==undefined){DAYSEL=t.dataset.day;render();return}
   if(t.dataset.go){const el=document.getElementById(t.dataset.go);if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
-  if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','e','n','r','s0','s1','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));return}
+  if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','e','n','r','s0','s1','s2','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));return}
   const a=t.dataset.a;
   if(a==='pick')$('#fi').click();
   else if(a==='sk'){const b=document.body.classList.toggle('nosky');try{localStorage.setItem('sky',b?'0':'1')}catch(e){}}
