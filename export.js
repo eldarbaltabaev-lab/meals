@@ -41,10 +41,10 @@ function rich(a,b){
 function collect(R){
   const err=[],inf=[];
   R.forEach(r=>{
-    const base=(cat,p)=>({dt:r.dt,cat,nm:p.nm||'—',s:LBL[p.s]||'',o:p.o||''});
+    const base=(cat,p)=>({dt:r.dt,cat,nm:p.nm||'—',s:LBL[p.s]||'',o:p.o||'',c:p.c||''});
     r.nf.forEach(x=>err.push({...base('nf',x.p),field:'Имя',a:x.p.nm,b:'—',nd:1,
       note:(x.sug.length?'Похожие в Breakdown: '+x.sug.join('; '):'Похожих имён в Breakdown не найдено')+(orgKnown(x.p.o)?'':'. Компании нет в Breakdown')}));
-    r.nv.forEach(x=>err.push({...base('nv',x.p),field:'Имя',a:x.p.nm,b:bconv(x.k),note:'Регистр, порядок слов или пробелы отличаются от Breakdown'}));
+    r.nv.forEach(x=>err.push({...base('nv',x.p),field:'Имя',a:x.p.nm,b:bconv(x.k),note:'Регистр, порядок слов или пробелы отличаются от Breakdown. В Breakdown: '+[...new Set((BD.byName.get(x.k)||[]).map(l=>l.o+' · '+l.c))].join('; ')}));
     r.org.forEach(g=>g.ppl.forEach(p=>err.push({...base('org',p),field:'Компания',a:g.a,b:g.bs.join(' / '),
       note:'Если это одна и та же компания, на сайте нажмите «Считать одинаковыми»'})));
     r.cc.forEach(x=>{const bc=near(x.p.c,x.codes)||x.codes[0],more=x.codes.filter(c=>c!==bc);
@@ -58,11 +58,11 @@ function collect(R){
     r.nr.forEach(x=>inf.push({...base('nr',x.p),field:'Проживание',a:'Питание есть',b:'Не проживает у нас',nd:1,
       note:'В списке «Не проживающие»'+(x.e.c?': '+x.e.c:'')}));
     r.ex.forEach(x=>{const L=BD.byName.get(x.k)||[],l=L.find(z=>z.v[r.dt]===1)||L[0]||{};
-      inf.push({dt:r.dt,cat:'ex',nm:x.k,s:'—',o:l.o||'',field:'Присутствие',a:'Питания в файлах нет',b:'На вахте (единица)',nd:1,note:'Исключение: '+(x.e.c||'питания быть не должно')})});
+      inf.push({dt:r.dt,cat:'ex',nm:x.k,s:'—',o:l.o||'',c:l.c||'',field:'Присутствие',a:'Питания в файлах нет',b:'На вахте (единица)',nd:1,note:'Исключение: '+(x.e.c||'питания быть не должно')})});
     r.xc.forEach(x=>{const bc=near(x.p.c,x.codes)||x.codes[0];inf.push({...base('xc',x.p),field:'Кост-код',a:x.p.c,b:bc,note:'Исключение: '+(x.e.c||'кост-код принят по списку')})});
     r.tol.forEach(x=>inf.push({...base('tol',x.p),field:'Присутствие',a:'Питание есть',b:'Единица: '+x.w,nd:1,note:'Принято по допуску ±1 день (выселение до 15:00)'}));
     r.noMeal.forEach(k=>{const L=BD.byName.get(k)||[],l=L.find(z=>z.v[r.dt]===1)||L[0]||{};
-      inf.push({dt:r.dt,cat:'nm',nm:k,s:'—',o:l.o||'',field:'Присутствие',a:'Питания в файлах нет',b:'На вахте (единица)',nd:1,note:l.c?'Кост-код в Breakdown: '+l.c:''})})
+      inf.push({dt:r.dt,cat:'nm',nm:k,s:'—',o:l.o||'',c:l.c||'',field:'Присутствие',a:'Питания в файлах нет',b:'На вахте (единица)',nd:1,note:l.c?'Кост-код в Breakdown: '+l.c:''})})
   });
   const key=(a,b)=>a.dt.localeCompare(b.dt)||ORD.indexOf(a.cat)-ORD.indexOf(b.cat)||a.nm.localeCompare(b.nm,'ru');
   return[err.sort(key),inf.sort(key)]
@@ -90,10 +90,10 @@ function page(ws,titleRow){
 
 /* ---------- плоская таблица замечаний ---------- */
 function flat(wb,name,title,sub,rows,tab,okText){
-  const N=10,ws=wb.addWorksheet(name,{properties:{tabColor:{argb:tab}},views:[{showGridLines:false,state:'frozen',ySplit:4}]});
-  ws.columns=[12,7,26,32,9,30,13,38,38,56].map(width=>({width}));
+  const N=11,ws=wb.addWorksheet(name,{properties:{tabColor:{argb:tab}},views:[{showGridLines:false,state:'frozen',ySplit:4}]});
+  ws.columns=[12,7,26,32,9,30,20,13,38,38,56].map(width=>({width}));
   head(ws,N,title,sub);
-  const H=['Дата','День','Категория','Человек','Файл','Компания','Поле','В файле питания','В Breakdown','Комментарий'];
+  const H=['Дата','День','Категория','Человек','Файл','Компания','Кост-код','Поле','В файле питания','В Breakdown','Комментарий'];
   H.forEach((t,i)=>{const c=ws.getCell(4,i+1);c.value=t;S(c,{f:{bold:true,color:{argb:'FFFFFFFF'}},bg:C.ai,al:{horizontal:'center',wrapText:true},b:{top:thin(C.ai),left:thin(C.ai),right:thin(C.ai),bottom:{style:'medium',color:{argb:C.kin}}}})});
   ws.getRow(4).height=28;
   if(!rows.length){ws.mergeCells(5,1,5,N);const c=ws.getCell(5,1);c.value=okText;
@@ -109,12 +109,13 @@ function flat(wb,name,title,sub,rows,tab,okText){
     put(4,x.nm,{f:{bold:true},al:{wrapText:true}});
     put(5,x.s,{al:{horizontal:'center'},f:{color:{argb:x.s==='Record'?C.ai:x.s==='Report'?C.ok:C.mu},bold:true}});
     put(6,x.o,{al:{wrapText:true}});
-    put(7,x.field,{al:{horizontal:'center'},f:{color:{argb:C.mu}}});
+    put(7,x.c||'—',{al:{horizontal:'center',wrapText:true},f:{size:10}});
+    put(8,x.field,{al:{horizontal:'center'},f:{color:{argb:C.mu}}});
     const diff=!x.nd&&x.a!==x.b;
-    put(8,diff?rich(x.a,x.b):x.a,{al:{wrapText:true,vertical:'top'}});
-    put(9,diff?rich(x.b,x.a):x.b,{al:{wrapText:true,vertical:'top'}});
-    put(10,x.note,{al:{wrapText:true},f:{color:{argb:C.mu},size:10}});
-    r.getCell(8).alignment={vertical:'middle',wrapText:true};r.getCell(9).alignment={vertical:'middle',wrapText:true};
+    put(9,diff?rich(x.a,x.b):x.a,{al:{wrapText:true,vertical:'top'}});
+    put(10,diff?rich(x.b,x.a):x.b,{al:{wrapText:true,vertical:'top'}});
+    put(11,x.note,{al:{wrapText:true},f:{color:{argb:C.mu},size:10}});
+    r.getCell(9).alignment={vertical:'middle',wrapText:true};r.getCell(10).alignment={vertical:'middle',wrapText:true};
     r.height=Math.max(20,15*Math.max(1,Math.ceil(String(x.note||'').length/62),Math.ceil(String(x.o||'').length/32),Math.ceil(String(x.nm||'').length/34),Math.ceil(String(x.b||'').length/40)))+4
   });
   ws.autoFilter={from:{row:4,column:1},to:{row:4+rows.length,column:N}};
