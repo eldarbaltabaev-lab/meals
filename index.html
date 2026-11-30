@@ -58,7 +58,7 @@
 <div class="card"><h2>Исключения <span class="jp2" lang="ja">例外</span></h2><p class="mu">Люди или целые компании, у которых в Breakdown есть единица (проживание), а питания в файлах быть не должно. Они не считаются «нет питания», а в отчёте подписываются как «Исключение». ФИО пишите как в Breakdown (порядок слов и регистр не важны). Кост-код тоже учитывается: если указать его, совпасть должен и он. Если ФИО оставить пустым, исключение действует на всю компанию и/или на весь кост-код. Исключение с кост-кодом также принимает расхождение кост-кода: если в файле питания стоит именно этот код, замечание «Кост-код не совпадает» не показывается, а в отчёте стоит «Исключение по кост-коду».</p>
 <div class="bar"><input type="text" id="Len" placeholder="ФИО (пусто: вся компания)" aria-label="ФИО"><input type="text" id="Leo" placeholder="Компания (необязательно)" aria-label="Компания"><input type="text" id="Lek" placeholder="Кост-код (необязательно)" aria-label="Кост-код"><input type="text" id="Lec" placeholder="Комментарий (почему)" aria-label="Комментарий"><button class="bt pr" data-a="ladd" data-l="e">Добавить</button></div>
 <details class="bulk"><summary>Добавить списком</summary><p class="mu">По одному в строке: <code>ФИО; Компания; Кост-код; Комментарий</code>. Всё, кроме ФИО, необязательно.</p><textarea id="Leb" rows="6" placeholder="Иванов Иван; TOO Пример; 03-1-02-00000-26; водитель, питается в другом месте"></textarea><div class="bar"><button class="bt" data-a="lbulk" data-l="e">Добавить список</button></div></details></div>
-<div class="bar"><span class="mu" id="ecnt"></span></div>
+<div class="bar"><span class="mu" id="ecnt"></span><button class="bt" data-a="hist" data-kind="exc">Журнал изменений</button></div><div id="hist-exc"></div>
 <div class="card sc" id="exl"></div></section>
 <section id="p-n" class="hid">
 <div class="campbar"><span class="kj3" lang="ja">所</span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
@@ -66,7 +66,7 @@
 <div class="card"><h2>Не проживающие <span class="jp2" lang="ja">外</span></h2><p class="mu">Люди, которые вообще не живут у нас, но питаются. Если такого человека нет в Breakdown, это не ошибка: в проверке и в отчёте он подписывается как «Не проживает у нас». ФИО пишите как в файле питания (порядок слов и регистр не важны). Компания и кост-код необязательны: если указать, совпадение должно быть и по ним (по кост-коду из файла питания).</p>
 <div class="bar"><input type="text" id="Lnn" placeholder="ФИО" aria-label="ФИО"><input type="text" id="Lno" placeholder="Компания (необязательно)" aria-label="Компания"><input type="text" id="Lnk" placeholder="Кост-код (необязательно)" aria-label="Кост-код"><input type="text" id="Lnc" placeholder="Комментарий (почему)" aria-label="Комментарий"><button class="bt pr" data-a="ladd" data-l="n">Добавить</button></div>
 <details class="bulk"><summary>Добавить списком</summary><p class="mu">По одному в строке: <code>ФИО; Компания; Кост-код; Комментарий</code>. Всё, кроме ФИО, необязательно.</p><textarea id="Lnb" rows="6" placeholder="Иванов Иван; TOO Пример; 03-1-02-00000-26; водитель, питается в другом месте"></textarea><div class="bar"><button class="bt" data-a="lbulk" data-l="n">Добавить список</button></div></details></div>
-<div class="bar"><span class="mu" id="nrc"></span></div>
+<div class="bar"><span class="mu" id="nrc"></span><button class="bt" data-a="hist" data-kind="nres">Журнал изменений</button></div><div id="hist-nres"></div>
 <div class="card sc" id="nrl"></div></section>
 <section id="p-r" class="hid">
 <div class="campbar"><span class="kj3" lang="ja">所</span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
@@ -79,8 +79,9 @@
 <div class="bar"><input type="text" id="no" placeholder="Компания (точное написание)" aria-label="Компания"><input type="text" id="nc" placeholder="Кост-код" aria-label="Кост-код"><button class="bt pr" data-a="add">Добавить</button></div></div>
 <div class="bar"><input type="search" id="q" placeholder="Поиск по справочнику" aria-label="Поиск"><span class="mu" id="rc"></span></div>
 <div class="card sc" id="ref"></div>
-<div class="card"><h2>Копия справочника</h2><p class="mu">Справочник хранится в этом браузере. Скачайте копию, чтобы перенести его на другой компьютер или не потерять.</p>
-<div class="bar"><button class="bt" data-a="bk">Скачать копию</button><button class="bt" data-a="rs">Восстановить из копии</button><button class="bt" data-a="rr">Сбросить к исходному</button><input type="file" id="fr" accept=".json" class="hid"></div></div>
+<div class="card"><h2>Копия справочника</h2><p class="mu">Справочник хранится на сервере отдельно для каждого городка. Копию можно скачать для архива или чтобы перенести данные в другой городок.</p>
+<div class="bar"><button class="bt" data-a="bk">Скачать копию</button><button class="bt" data-a="rs">Восстановить из копии</button><button class="bt" data-a="rr">Сбросить к исходному</button><input type="file" id="fr" accept=".json" class="hid"></div>
+<div class="bar"><button class="bt" data-a="bkall">Скачать все данные городка</button><button class="bt" data-a="rsall">Восстановить все данные</button><button class="bt" data-a="hist" data-kind="ref">Журнал справочника</button><input type="file" id="fra" accept=".json" class="hid"></div><p class="mu">«Все данные городка»: справочник, исключения, не проживающие, пары «считать одинаковыми» и «Устранено» одним файлом.</p><div id="hist-ref"></div></div>
 </section>
 <section id="p-h" class="hid help">
 <div class="card hp-hero"><span class="hp-big" lang="ja" aria-hidden="true">助</span>
@@ -209,7 +210,7 @@
 <tr><td>Сеанс сверки</td><td>Браузер, для вашего аккаунта</td><td>Нет</td><td>Загрузить файлы заново</td></tr>
 </table></div>
 <h3 class="hp-h3">Как работает сохранение</h3>
-<ul class="hp-ul"><li>Любая правка справочника или списка сразу попадает в браузер, затем отправляется на сервер. Сервер главный: при входе данные берутся с него.</li><li>В шапке индикатор: <span class="hp-tag ok">Сохранено на сервере</span> всё записано; <span class="hp-tag warn">Сохраняю…</span> идёт запись; <span class="hp-tag er">Не сохранено: N. Повторить</span> запись не удалась, изменения пока только в браузере, нажмите на индикатор; <span class="hp-tag er">Нет связи: пока в браузере</span> интернета нет, изменения отправятся сами, когда он появится.</li><li>Если нажать на индикатор, когда всё сохранено, данные заново загрузятся с сервера. Это удобно, если вы правили на другом компьютере.</li><li><b>Первый вход после обновления.</b> Если на сервере ещё нет данных вашего городка, справочник и списки из этого браузера один раз переносятся на сервер. Сайт напишет об этом. Остальные городки получают справочник по умолчанию из Calculator.</li><li><b>Одновременная работа.</b> Список сохраняется целиком, и побеждает тот, кто сохранил последним. Если двое одновременно правят один и тот же список под одним аккаунтом, перед правкой нажмите на индикатор, чтобы обновить данные.</li><li><b>Что не уходит на сервер:</b> сами Excel-файлы, Breakdown и сеанс сверки. Файлы читаются в браузере.</li></ul>
+<ul class="hp-ul"><li>Любая правка справочника или списка сразу попадает в браузер, затем отправляется на сервер. Сервер главный: при входе данные берутся с него.</li><li>В шапке индикатор: <span class="hp-tag ok">Сохранено на сервере</span> всё записано; <span class="hp-tag warn">Сохраняю…</span> идёт запись; <span class="hp-tag er">Не сохранено: N. Повторить</span> запись не удалась, изменения пока только в браузере, нажмите на индикатор; <span class="hp-tag er">Нет связи: пока в браузере</span> интернета нет, изменения отправятся сами, когда он появится.</li><li>Если нажать на индикатор, когда всё сохранено, данные заново загрузятся с сервера. Это удобно, если вы правили на другом компьютере.</li><li><b>Первый вход после обновления.</b> Если на сервере ещё нет данных городка, а в браузере остались старые, сайт спросит, переносить ли их. Городок без данных получает справочник по умолчанию из Calculator.</li><li><b>Одновременная работа.</b> Запись идёт транзакцией, и изменения с двух компьютеров сливаются: добавленное на одном не затирает добавленное на другом. Чужие изменения появляются сами, без обновления страницы.</li><li><b>Защита от потери.</b> Пока данные городка не загружены с сервера, правки списков отключены. Несохранённые изменения переживают обрыв связи и повторяются автоматически; при закрытии вкладки с несохранённым браузер предупредит.</li><li><b>Журнал и копии.</b> У справочника, исключений и не проживающих есть «Журнал изменений»: кто и когда что добавил или удалил. Во вкладке «Справочник» можно скачать и восстановить все данные городка одним файлом.</li><li><b>Что не уходит на сервер:</b> сами Excel-файлы, Breakdown и сеанс сверки. Файлы читаются в браузере.</li></ul>
 <h3 class="hp-h3">Правила Firestore</h3>
 <p>Данные лежат в <code>users/{uid}</code>: сводные в <code>days</code>, <code>days_kerege</code>, <code>days_turan</code>, а списки в <code>settings/{вид}_{городок}</code> (например, <code>exc_turan</code>). Достаточно правила, по которому каждый вошедший пользователь читает и пишет только свой <code>users/{uid}</code>. Готовый файл <b>firestore.rules</b> лежит рядом с сайтом; вставьте его в Firebase Console → Firestore Database → Правила → Опубликовать. Файл <b>firestore.rules.strict.txt</b> дополнительно ограничивает каждый аккаунт своими коллекциями.</p>
 
@@ -304,18 +305,28 @@ const app=initializeApp({apiKey:"AIzaSyBq_luXBBw9WlsVB0AJAl4gfzkmubRQNXM",authDo
 const KINDS=['ref','exc','nres','alias','dis'];
 const FB=window.FB={user:null,
  async saveDays(col,days){const uid=auth.currentUser.uid;await Promise.all(Object.entries(days).map(([d,v])=>S.setDoc(S.doc(db,'users',uid,col,d),{kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null,at:S.serverTimestamp()})))},
- /* справочник, исключения, не проживающие, пары «считать одинаковыми», «устранено»: отдельный документ на каждый городок */
- async saveSet(camp,kind,list){const u=auth.currentUser;await S.setDoc(S.doc(db,'users',u.uid,'settings',kind+'_'+camp),{list,at:S.serverTimestamp(),by:u.email||''})},
+ /* Список (справочник, исключения, не проживающие, пары, «устранено») одного городка: users/{uid}/settings/{вид}_{городок}, документ {list,rev,at,by}.
+    Запись идёт транзакцией: если на сервере уже новая версия (rev не совпал с той, что мы знаем), списки сливаются функцией merge3, а не затираются. */
+ async saveSet(camp,kind,list,base,baseRev,merge3,info){const u=auth.currentUser,ref=S.doc(db,'users',u.uid,'settings',kind+'_'+camp);
+  const r=await S.runTransaction(db,async tx=>{const d=await tx.get(ref),cur=d.exists()?d.data():null,rev=cur?(cur.rev||0):0;let out=list,merged=false;
+   if(cur&&rev!==baseRev){out=merge3(kind,base,list,cur.list||[]);merged=true}
+   tx.set(ref,{list:out,rev:rev+1,at:S.serverTimestamp(),by:u.email||''});return{list:out,rev:rev+1,merged}});
+  if(info&&(info.nAdd||info.nDel)){try{await S.addDoc(S.collection(db,'users',u.uid,'history_'+camp+'_'+kind),{...info,merged:r.merged,by:u.email||'',at:S.serverTimestamp()})}catch(e){}}
+  return r},
+ /* живая подписка: изменения с других компьютеров приходят сами */
+ listen(camp,kind,cb){const u=auth.currentUser;return S.onSnapshot(S.doc(db,'users',u.uid,'settings',kind+'_'+camp),d=>{if(d.exists()&&!d.metadata.hasPendingWrites)cb({list:d.data().list||[],rev:d.data().rev||0})},e=>console.warn('listen',camp,kind,e.code))},
+ async history(camp,kind){const u=auth.currentUser,q=S.query(S.collection(db,'users',u.uid,'history_'+camp+'_'+kind),S.orderBy('at','desc'),S.limit(30));
+  return (await S.getDocs(q)).docs.map(d=>{const v=d.data();return{...v,at:v.at&&v.at.toMillis?v.at.toMillis():0}})},
  async pull(){const uid=auth.currentUser.uid,ids=ACCESS[(auth.currentUser.email||'').toLowerCase()]||null,days={},sets={};
   for(const c of CAMPS){if(ids&&!ids.includes(c.id))continue;days[c.id]={};
    (await S.getDocs(S.collection(db,'users',uid,c.col))).forEach(d=>{const v=d.data();days[c.id][d.id]={kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null}});
-   sets[c.id]={};await Promise.all(KINDS.map(async k=>{const d=await S.getDoc(S.doc(db,'users',uid,'settings',k+'_'+c.id));if(d.exists())sets[c.id][k]=d.data().list||[]}))}
+   sets[c.id]={};await Promise.all(KINDS.map(async k=>{const d=await S.getDoc(S.doc(db,'users',uid,'settings',k+'_'+c.id));if(d.exists())sets[c.id][k]={list:d.data().list||[],rev:d.data().rev||0}}))}
   const ds=await S.getDoc(S.doc(db,'users',uid,'settings','dis'));
   if(auth.currentUser&&auth.currentUser.uid===uid)window.onFB&&onFB(days,ds.exists()?ds.data().list:[],sets)}};
 /* ВПИШИТЕ email аккаунтов: какой аккаунт к какому городку относится */
 const ACCESS={'permanent@gmail.com':['perm'],'kerege@gmail.com':['kerege'],'turan@gmail.com':['turan']};
 A.onAuthStateChanged(auth,async u=>{FB.user=u;window.setAccess&&setAccess(u&&ACCESS[(u.email||'').toLowerCase()]||null);lg.classList.toggle('hid',!!u);$('#lo').classList.toggle('hid',!u);window.onFB&&onFB({},[]);
- if(u)try{await FB.pull()}catch(e){msg(e.code==='permission-denied'?'Нет доступа к базе: обнови правила Firestore (доступ к users/{uid})':'Не удалось загрузить сводную: '+(e.message||e),'er')}});
+ if(u)try{await FB.pull()}catch(e){window.onPullFail&&onPullFail(e);msg(e.code==='permission-denied'?'Нет доступа к базе: обнови правила Firestore (доступ к users/{uid})':'Не удалось загрузить сводную: '+(e.message||e),'er')}});
 $('#lgf').addEventListener('submit',async e=>{e.preventDefault();er.textContent='';$('#lb').disabled=true;
  try{await A.signInWithEmailAndPassword(auth,$('#le').value.trim(),$('#lp').value);$('#lp').value=''}
  catch(x){er.textContent=/invalid-credential|wrong-password|user-not-found|invalid-email/.test(x.code)?'Неверный email или пароль':/too-many/.test(x.code)?'Слишком много попыток, подожди немного':'Ошибка входа: '+(x.code||x.message)}

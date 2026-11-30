@@ -252,3 +252,5 @@ button.hchip{cursor:pointer}button.hchip:hover{background:rgba(255,255,255,.2)}
 .hp-dl>div{padding:12px 16px;border:1px dashed var(--bd);border-radius:4px;background:var(--pp)}
 .hp-dl dt{font:700 15px var(--fm);margin:0 0 3px}.hp-dl dd{margin:0;font-size:13.5px;color:var(--mu)}
 @media(max-width:560px){.hp-sec h2{font-size:20px;white-space:normal}.hp-hero h2{font-size:24px}.hp-big{font-size:100px}}
+.hist{margin-top:8px;max-height:320px;overflow:auto}.hist td{vertical-align:top;font-size:13px}.hist b.ok{color:#2f8f5b}.hist b.er{color:#cf3f2b}
+.hchip.sync.pull{cursor:pointer}
