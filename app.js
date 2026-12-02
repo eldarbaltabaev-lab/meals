@@ -453,7 +453,7 @@ function dayBody(r){
   const s8=vsec('Есть в Breakdown другого ВГ, но нет на вахте в этот день',r.oa.length,`<div class="chips">${r.oa.map(x=>cp(x.p,x.vg)).join('')}</div>`);
   const s9=isec('Проживают в другом ВГ (принято)',r.ox.length,`<div class="chips">${r.ox.map(x=>cp(x.p,x.vg+(x.st==='tol'?', ±1 день':x.st==='nd'?', числа нет в их Breakdown':''))).join('')}</div>`);
   const s10=isec('Не проживают у нас (список «Не проживающие»)',r.nr.length,`<div class="chips">${r.nr.map(x=>cp(x.p,x.e.c)).join('')}</div>`);
-  const s11=isec('Исключения: в Breakdown есть, питания быть не должно',r.ex.length,`<div class="chips">${r.ex.map(x=>`<span class="chip">${esc(x.k)}<i>${esc(x.e.c||'исключение')}</i></span>`).join('')}</div>`);
+  const s11=isec('Исключения: в Breakdown и в отчете допустимые опечатки и разница',r.ex.length,`<div class="chips">${r.ex.map(x=>`<span class="chip">${esc(x.k)}<i>${esc(x.e.c||'исключение')}</i></span>`).join('')}</div>`);
   const s12=isec('Исключения по кост-коду (принято)',r.xc.length,`<div class="chips">${r.xc.map(x=>cp(x.p,x.p.c+(x.e.c?' · '+x.e.c:''))).join('')}</div>`);
   return s1+s2+s3+s4+s5+s8+s7+s9+s10+s11+s12+s6
 }
