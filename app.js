@@ -7,8 +7,7 @@ const kk=(o,c)=>o+'\u0001'+c,nk=s=>String(s??'').toLowerCase().replace(/ё/g,'е
 const F=['b','t','l','d','nl','p','s'],COLS=[['b','завтрак'],['t','take away'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed'],['s','стейк'],['n','Nb Meals']];
 let ref=[],rk=new Set(),RO=new Map(),RC=new Map(),FILES={R:null,P:null},ready=false,DIS=new Set(),SUMS={},SMS={},CUR=0;
 const CAMPS=[{id:'perm',name:'Permanent',col:'days'},{id:'kerege',name:'Kerege',col:'days_kerege'},{id:'turan',name:'Turan',col:'days_turan'}],KAL=o=>/^kaz[_ ]?minerals/i.test(String(o));
-const KINDS=['ref','exc','nres','alias','dis'];let SET={},DIRTY=new Set(),LOCAL=null,ACCESSIDS=null,LASTSYNC=0,LASTERR=null,FLUSHING=null,PULLED=false,CURUID=null,RETRY=0,RTIMER=null,UNSUB=[],LATE=false;
-const BASE={},REVS={},VERS={};
+const KINDS=['ref','exc','nres','alias','dis'];let SET={},DIRTY=new Set(),LOCAL=null,ACCESSIDS=null,LASTSYNC=0,LASTERR=null,FLUSHING=null;
 const cid=()=>CAMPS[CUR].id,mkSet=()=>({ref:SEED.map(x=>({...x})),exc:[],nres:[],alias:[],dis:[]}),ST=()=>SET[cid()]||(SET[cid()]=mkSet());
 const msg=(t,c)=>{$('#msg').className=c||'mu';$('#msg').textContent=t};
 
@@ -20,7 +19,7 @@ const IDB={db:null,
  del(k){return new Promise((ok,no)=>{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=ok;t.onerror=()=>no(t.error)})},
  get(k){return new Promise((ok,no)=>{const r=this.db.transaction('kv').objectStore('kv').get(k);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}};
 /* Хранилище сводной. Сюда подключается Firebase: достаточно заменить load/save */
-const DB={async save(i,days){const c=CAMPS[i];if(!window.FB||!FB.user)throw new Error('нужно войти в систему');await FB.saveDays(c.col,days,c.id);return{...(SUMS[c.id]||{}),...days}}};
+const DB={async save(i,days){const c=CAMPS[i];if(!window.FB||!FB.user)throw new Error('нужно войти в систему');await FB.saveDays(c.col,days);return{...(SUMS[c.id]||{}),...days}}};
 /* доступ к городкам: ids = ['perm'] / ['kerege'] / null (все) */
 window.setAccess=ids=>{const ok=i=>!ids||ids.includes(CAMPS[i].id);
   CAMPS.forEach((_,i)=>document.querySelector(`[data-t="s${i}"]`).classList.toggle('hid',!ok(i)));
@@ -29,116 +28,46 @@ window.setAccess=ids=>{const ok=i=>!ids||ids.includes(CAMPS[i].id);
   $('#camp').value=CUR;$('#camp').closest('.bar').classList.toggle('hid',!!ids&&ids.length<2);
   ACCESSIDS=ids;activate(cid());document.querySelector('[data-t="c"]').click();render()};
 window.onFB=(days,dis,sets)=>{SUMS=days||{};SMS={};
-  const uid=window.FB&&FB.user?FB.user.uid:null;
-  /* смена аккаунта: ничего от прежнего аккаунта не остаётся в памяти */
-  if(uid!==CURUID){CURUID=uid;stopListeners();clearTimeout(RTIMER);RETRY=0;SET={};DIRTY.clear();PULLED=false;[BASE,REVS,VERS].forEach(o=>{for(const k in o)delete o[k]})}
   if(sets)adoptSets(sets,dis||[]);
-  if(!uid){ref=SEED.map(x=>({...x}));reidx();EXC.length=0;NRES.length=0;ALI=new Set();DIS=new Set();if(MF.size||BD||AUX.length){MF=new Map();BD=null;AUX=[]}VER++;setSync('ok')}
+  if(!(window.FB&&FB.user)){SET={};DIRTY.clear();ref=SEED.map(x=>({...x}));reidx();EXC.length=0;NRES.length=0;ALI=new Set();DIS=new Set();if(MF.size||BD||AUX.length){MF=new Map();BD=null;AUX=[]}VER++;setSync('ok')}
   render();renderLists();loadSess()};
-window.onPullFail=e=>{LASTERR=e;setSync(PULLED?(DIRTY.size?'err':'ok'):'pull')};
 const reidx=()=>{rk=new Set(ref.map(x=>kk(x.o,x.c)));RO=new Map();RC=new Map();
   ref.forEach(x=>{(RO.get(x.o)||RO.set(x.o,[]).get(x.o)).push(x.c);(RC.get(x.c)||RC.set(x.c,[]).get(x.c)).push(x.o)})};
 const saveDis=async()=>{ST().dis=[...DIS];await push('dis');render()};
 const saveRef=async()=>{ST().ref=ref.map(x=>({...x}));reidx();await push('ref');render()};
 /* ---------- сервер: справочник, исключения, не проживающие, пары «считать одинаковыми», «устранено» ----------
-   Для каждого городка свои данные: users/{uid}/settings/{вид}_{городок}. Сервер главный, браузер хранит копию (IndexedDB, отдельно для каждого аккаунта).
-   Запись идёт транзакцией. Если за это время данные изменили на другом компьютере, изменения сливаются (3-way merge), а не затираются.
-   Изменения с других компьютеров приходят сами (живая подписка). Каждое изменение попадает в журнал users/{uid}/history.
-   Пока данные не загружены с сервера, правки блокируются: нельзя перезаписать сервер устаревшей копией. */
+   Для каждого городка свои данные: users/{uid}/settings/{вид}_{городок}. Сервер главный, браузер хранит копию (IndexedDB). */
 const allowedCamps=()=>CAMPS.filter(c=>!ACCESSIDS||ACCESSIDS.includes(c.id));
-const clone=x=>JSON.parse(JSON.stringify(x)),str=x=>typeof x==='string'?x:JSON.stringify(x);
-const KEYF={ref:x=>kk(x.o,x.c),exc:x=>lkey(x),nres:x=>lkey(x),alias:x=>x,dis:x=>x};
-const LABF={ref:x=>x.o+' / '+x.c,exc:x=>[x.n,x.o,x.k].filter(Boolean).join(' / ')||'—',nres:x=>[x.n,x.o,x.k].filter(Boolean).join(' / ')||'—',alias:x=>String(x).replace('\u0001',' ⇄ '),dis:x=>String(x).replace(/\|/g,' · ')};
-/* слияние: base — что было на сервере при нашей последней синхронизации, mine — наша версия, theirs — текущая серверная */
-function merge3(kind,base,mine,theirs){const key=KEYF[kind],bm=new Map((base||[]).map(x=>[key(x),str(x)])),mm=new Map(mine.map(x=>[key(x),x])),out=new Map(theirs.map(x=>[key(x),x]));
-  for(const k of bm.keys())if(!mm.has(k))out.delete(k);
-  for(const[k,x]of mm)if(!bm.has(k)||bm.get(k)!==str(x))out.set(k,x);
-  return[...out.values()]}
-function diffInfo(kind,base,mine){const key=KEYF[kind],lab=LABF[kind],bm=new Map((base||[]).map(x=>[key(x),x])),mm=new Map(mine.map(x=>[key(x),x])),add=[],del=[];
-  for(const[k,x]of mm)if(!bm.has(k)||str(bm.get(k))!==str(x))add.push(lab(x));
-  for(const[k,x]of bm)if(!mm.has(k))del.push(lab(x));
-  return{nAdd:add.length,nDel:del.length,add:add.slice(0,40),del:del.slice(0,40)}}
-const lk=(k,c)=>'u:'+((window.FB&&FB.user&&FB.user.uid)||'anon')+':'+k+'_'+c;
 function activate(id){const S=SET[id];if(!S)return;ref=(S.ref||[]).map(x=>({...x}));reidx();EXC.length=0;EXC.push(...(S.exc||[]).map(x=>({...x})));NRES.length=0;NRES.push(...(S.nres||[]).map(x=>({...x})));ALI=new Set(S.alias||[]);DIS=new Set(S.dis||[]);VER++}
 function setSync(st){const e=$('#sync');if(!e)return;const logged=!!(window.FB&&FB.user);
-  const T={ok:['ok','Сохранено на сервере',(LASTSYNC?'Последнее сохранение: '+fmtAt(LASTSYNC)+'. ':'')+'Изменения с других компьютеров приходят сами. Нажмите, чтобы обновить вручную.'],busy:['busy','Сохраняю…','Идёт обмен с сервером'],err:['err',`Не сохранено: ${DIRTY.size}. Повторить`,'Изменения пока только в браузере, сайт повторяет попытку сам. Нажмите, чтобы повторить сейчас. '+(LASTERR?String(LASTERR.code||LASTERR.message||LASTERR):'')],off:['err','Нет связи: пока в браузере','Изменения отправятся на сервер, когда связь появится.'],pull:['err','Нет данных с сервера. Повторить','Данные городка не загружены, поэтому правки списков отключены (чтобы не затереть сервер). Нажмите, чтобы повторить. '+(LASTERR?String(LASTERR.code||LASTERR.message||LASTERR):'')]}[st]||['ok','Сохранено на сервере',''];
-  e.className='hchip sync '+T[0]+(logged?'':' hid');e.textContent=T[1];e.title=T[2]}
-const okEdit=()=>{if(window.FB&&FB.user&&!PULLED){msg('Данные городка ещё не загружены с сервера. Подождите или нажмите на индикатор в шапке, чтобы повторить.','wr');return false}return true};
+  const T={ok:['ok','Сохранено на сервере',(LASTSYNC?'Последнее сохранение: '+fmtAt(LASTSYNC)+'. ':'')+'Нажмите, чтобы обновить данные с сервера.'],busy:['busy','Сохраняю…','Идёт запись на сервер'],err:['err',`Не сохранено: ${DIRTY.size}. Повторить`,'Изменения пока только в браузере. Нажмите, чтобы повторить. '+(LASTERR?String(LASTERR.code||LASTERR.message||LASTERR):'')],off:['err','Нет связи: пока в браузере','Изменения отправятся на сервер, когда связь появится.']}[st]||['ok','Сохранено на сервере',''];
+  e.className='chipx sync '+T[0]+(logged?'':' hid');e.textContent=T[1];e.title=T[2]}
 async function push(kind,camp){camp=camp||cid();const S=SET[camp];if(!S)return;
-  try{await IDB.set(lk(kind,camp),{list:S[kind]})}catch(e){}
-  if(!(window.FB&&FB.user))return;
-  const key=camp+':'+kind;DIRTY.add(key);VERS[key]=(VERS[key]||0)+1;return flush()}
-function scheduleRetry(e){clearTimeout(RTIMER);const c=String(e&&e.code||'');
-  if(/permission-denied|unauthenticated|invalid-argument|resource-exhausted/.test(c)||/слишком большой/.test(String(e&&e.message||'')))return;
-  RTIMER=setTimeout(()=>{flush()},Math.min(120000,5000*Math.pow(2,RETRY++)))}
+  try{await IDB.set(kind+'_'+camp,{list:S[kind]})}catch(e){}
+  if(!(window.FB&&FB.user))return;DIRTY.add(camp+':'+kind);return flush()}
 async function flush(){
-  if(!(window.FB&&FB.user)||!DIRTY.size||!PULLED)return;if(FLUSHING)return FLUSHING;
+  if(!(window.FB&&FB.user)||!DIRTY.size)return;if(FLUSHING)return FLUSHING;
   FLUSHING=(async()=>{try{
-    if(typeof navigator!=='undefined'&&navigator.onLine===false){setSync('off');scheduleRetry();return}
+    if(typeof navigator!=='undefined'&&navigator.onLine===false){setSync('off');return}
     setSync('busy');let bad=0;
-    for(let pass=0;pass<5&&DIRTY.size&&!bad;pass++){
-      for(const it of [...DIRTY]){const[camp,kind]=it.split(':'),S=SET[camp];if(!S){DIRTY.delete(it);continue}
-        const v0=VERS[it]||0,sent=clone(S[kind]);
-        try{if(JSON.stringify(sent).length>900000)throw new Error('Список слишком большой для хранения на сервере (лимит около 1 МБ)');
-          const r=await FB.saveSet(camp,kind,sent,BASE[it]||[],REVS[it]||0,merge3,diffInfo(kind,BASE[it]||[],sent));
-          BASE[it]=clone(r.list);REVS[it]=r.rev;
-          const changed=(VERS[it]||0)!==v0;      /* пока шла запись, пользователь правил ещё */
-          if(r.merged||changed){S[kind]=changed?merge3(kind,sent,S[kind],r.list):r.list;IDB.set(lk(kind,camp),{list:S[kind]}).catch(()=>{});if(camp===cid())refreshAfterRemote()}
-          if(!changed)DIRTY.delete(it)
-        }catch(e){bad++;LASTERR=e;console.warn('save',it,e);break}}}
-    if(bad){setSync('err');scheduleRetry(LASTERR)}else{LASTSYNC=Date.now();RETRY=0;setSync('ok')}
+    for(let pass=0;pass<3&&DIRTY.size;pass++){bad=0;for(const it of [...DIRTY]){const[camp,kind]=it.split(':');try{await FB.saveSet(camp,kind,SET[camp][kind]);DIRTY.delete(it)}catch(e){bad++;LASTERR=e}}if(bad)break}
+    if(!bad)LASTSYNC=Date.now();setSync(bad?'err':'ok')
   }finally{FLUSHING=null}})();return FLUSHING}
 const KIND_RU={ref:'справочник',exc:'исключения',nres:'не проживающие',alias:'пары «считать одинаковыми»',dis:'«устранено»'};
-/* перерисовка после прихода данных с сервера; если пользователь печатает в таблице, ждём конца ввода */
-function refreshAfterRemote(){const a=document.activeElement;if(a&&a.tagName==='INPUT'&&(a.dataset.l||a.dataset.f)){LATE=true;return}activate(cid());render();renderLists()}
-document.addEventListener('focusout',()=>{if(LATE){LATE=false;setTimeout(refreshAfterRemote,0)}});
-function onRemote(camp,kind,d){const key=camp+':'+kind,S=SET[camp];if(!S||!PULLED||!d)return;
-  const rev=d.rev||0;if(BASE[key]&&rev<=(REVS[key]||0))return;
-  const theirs=d.list||[],before=str(S[kind]);
-  S[kind]=DIRTY.has(key)?merge3(kind,BASE[key]||[],S[kind],theirs):clone(theirs);
-  BASE[key]=clone(theirs);REVS[key]=rev;IDB.set(lk(kind,camp),{list:S[kind]}).catch(()=>{});
-  if(DIRTY.has(key))flush();
-  if(str(S[kind])!==before){if(camp===cid()){refreshAfterRemote();msg('Данные обновлены: изменения с другого компьютера ('+KIND_RU[kind]+')','ok')}}}
-function stopListeners(){UNSUB.forEach(f=>{try{f()}catch(e){}});UNSUB=[]}
-function startListeners(){stopListeners();if(!(window.FB&&FB.listen))return;
-  allowedCamps().forEach(c=>KINDS.forEach(k=>{try{UNSUB.push(FB.listen(c.id,k,d=>onRemote(c.id,k,d)))}catch(e){}}))}
-async function adoptSets(sets,legDis){
-  await INIT;if(!(window.FB&&FB.user))return;
-  const ids=allowedCamps().map(c=>c.id),prim=ids[0],L=LOCAL||{},found=[];
-  const legacy=(id,k)=>{const a=L[k+'_'+id];if(a&&a.list)return a.list;if(id!==prim)return null;const v=({ref:L.ref,exc:L.exc,nres:L.nores,alias:L.alias,dis:L.dis}[k]||{}).list;return k==='dis'&&!(v&&v.length)?legDis:v};
+function adoptSets(sets,legDis){
+  const ids=allowedCamps().map(c=>c.id),prim=ids[0],L=LOCAL||{},mig=[];
+  const leg={ref:L.ref&&L.ref.list,exc:L.exc&&L.exc.list,nres:L.nores&&L.nores.list,alias:L.alias&&L.alias.list,dis:(L.dis&&L.dis.list&&L.dis.list.length)?L.dis.list:legDis};
   ids.forEach(id=>{const S=SET[id]||(SET[id]={}),srv=sets[id]||{};
-    KINDS.forEach(k=>{const key=id+':'+k,s=srv[k];
-      if(s){S[k]=(DIRTY.has(key)&&BASE[key])?merge3(k,BASE[key],S[k]||[],s.list):s.list;BASE[key]=clone(s.list);REVS[key]=s.rev||0;IDB.set(lk(k,id),{list:S[k]}).catch(()=>{});return}
-      BASE[key]=[];REVS[key]=0;DIRTY.add(key);
-      const own=L[lk(k,id)]&&L[lk(k,id)].list;
-      if(own){S[k]=own;return}
-      const lg=legacy(id,k);S[k]=k==='ref'?SEED.map(x=>({...x})):[];
-      if(lg&&(k==='ref'?str(lg)!==str(SEED):lg.length))found.push({id,k,lg})})});
-  /* данные, сохранённые в браузере до перехода на сервер: переносим только с согласия, чтобы они не попали не в тот городок */
-  const by={};found.forEach(f=>(by[f.id]=by[f.id]||[]).push(f));
-  for(const id in by){const nm=CAMPS.find(c=>c.id===id).name;
-    if(confirm(`В этом браузере найдены данные, сохранённые до перехода на сервер (${by[id].map(f=>KIND_RU[f.k]+': '+f.lg.length).join(', ')}).\n\nПеренести их на сервер для городка ${nm}?\n\nОК: перенести. Отмена: начать с пустых списков (справочник по умолчанию).`)){by[id].forEach(f=>{SET[id][f.k]=f.lg});msg('Данные из браузера перенесены на сервер для городка '+nm,'ok')}}
+    KINDS.forEach(k=>{
+      if(srv[k]){S[k]=srv[k];IDB.set(k+'_'+id,{list:S[k]}).catch(()=>{});return}
+      let v=L[k+'_'+id]&&L[k+'_'+id].list;
+      if(!v&&id===prim&&leg[k]&&(k==='ref'||leg[k].length)){v=leg[k];mig.push(k)}
+      if(!v)v=k==='ref'?SEED.map(x=>({...x})):[];
+      S[k]=v;DIRTY.add(id+':'+k)})});
   if(!ids.includes(cid()))CUR=Math.max(0,CAMPS.findIndex(c=>c.id===prim));
-  PULLED=true;LASTSYNC=Date.now();activate(cid());setSync('ok');startListeners();render();renderLists();flush()}
-/* ---------- журнал изменений и резервная копия всех данных городка ---------- */
-async function showHist(kind){const el=$('#hist-'+kind);if(!el)return;
-  if(!(window.FB&&FB.user&&FB.history))return msg('Журнал доступен после входа','wr');
-  el.innerHTML='<div class="note">Загружаю…</div>';
-  try{const rows=await FB.history(cid(),kind);
-    el.innerHTML=rows.length?`<div class="sc hist"><table><tr><th>Когда</th><th>Кто</th><th>Что изменилось</th></tr>${rows.map(r=>`<tr><td>${r.at?fmtAt(r.at):'—'}</td><td>${esc(r.by||'')}</td><td>${r.nAdd?`<b class="ok">+${r.nAdd}</b> ${esc((r.add||[]).join('; '))}${r.nAdd>(r.add||[]).length?' …':''}`:''}${r.nAdd&&r.nDel?'<br>':''}${r.nDel?`<b class="er">−${r.nDel}</b> ${esc((r.del||[]).join('; '))}${r.nDel>(r.del||[]).length?' …':''}`:''}${r.merged?' <span class="mu">(слито с изменениями с другого компьютера)</span>':''}</td></tr>`).join('')}</table></div>`:'<div class="note">Записей пока нет.</div>'
-  }catch(e){el.innerHTML='';msg('Не удалось загрузить журнал: '+(e.message||e),'er')}}
-function dl(name,obj){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
-function backupAll(){const S=ST();dl(`meals_${cid()}_${new Date().toISOString().slice(0,10)}.json`,{app:'meals',v:2,camp:cid(),at:new Date().toISOString(),ref:S.ref||[],exc:S.exc||[],nres:S.nres||[],alias:S.alias||[],dis:S.dis||[]});msg('Копия всех данных городка '+CAMPS[CUR].name+' скачана','ok')}
-async function restoreAll(f){if(!okEdit())return;
-  try{const o=JSON.parse(await f.text());if(o.app!=='meals'||!Array.isArray(o.ref))throw new Error('это не копия данных городка');
-    if(o.camp&&o.camp!==cid()&&!confirm(`Копия сделана для городка «${(CAMPS.find(c=>c.id===o.camp)||{}).name||o.camp}», а сейчас выбран «${CAMPS[CUR].name}». Всё равно восстановить в текущий?`))return;
-    if(!confirm(`Заменить справочник, исключения, не проживающих, пары «считать одинаковыми» и «Устранено» городка ${CAMPS[CUR].name} данными из копии?`))return;
-    const S=ST(),L=(a,f)=>(Array.isArray(a)?a:[]).map(f).filter(Boolean),t=v=>String(v??'').trim();
-    S.ref=L(o.ref,x=>x&&x.o!=null?{o:String(x.o),c:String(x.c??'')}:null);
-    S.exc=L(o.exc,x=>x?{n:t(x.n),o:t(x.o),k:t(x.k),c:t(x.c)}:null);S.nres=L(o.nres,x=>x?{n:t(x.n),o:t(x.o),k:t(x.k),c:t(x.c)}:null);
-    S.alias=L(o.alias,x=>typeof x==='string'?x:null);S.dis=L(o.dis,x=>typeof x==='string'?x:null);
-    activate(cid());KINDS.forEach(k=>push(k));render();renderLists();msg('Данные городка '+CAMPS[CUR].name+' восстановлены из копии','ok')
-  }catch(e){msg('Не удалось прочитать копию: '+(e.message||e),'er')}}
+  activate(cid());
+  if(mig.length)msg('Первый вход после обновления: данные из этого браузера ('+mig.map(k=>KIND_RU[k]).join(', ')+') записаны на сервер для городка '+CAMPS.find(c=>c.id===prim).name,'ok');
+  flush()}
 async function init(){
   try{await IDB.open();const o=await IDB.all();LOCAL=o;
     for(const k in o)if(/^d_|^kaz$/.test(k))await IDB.del(k);
@@ -213,7 +142,7 @@ async function load(files){
 }
 
 /* ---------- отрисовка ---------- */
-const LBL={R:'Record',P:'Report'},SEALS={ok:'合',er:'否'};
+const LBL={R:'Record',P:'Report'},SEALS={ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',er:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5v7"/><path d="M12 17.5h.01"/></svg>'};
 const tag=k=>`<span class="tag ${k}">${LBL[k]}</span>`;
 const ck=(id,st,title,sub,n,unit,body)=>`<section class="ck ${st}" id="${id}"><header><div class="ct"><h2>${title}</h2><p>${sub}</p></div>${st==='er'?`<span class="cn"><b>${n}</b>${unit}</span>`:'<span class="cn ok">в порядке</span>'}</header>${body||''}</section>`;
 let SIG='',DAYSEL='';
@@ -276,18 +205,18 @@ function render(){
   /* ---------- итоги: Grand Total Record / Report / всего ---------- */
   const tot=o=>o.n||F.reduce((a,k)=>a+o[k],0),AK=new Set();fs.forEach(x=>x.act.forEach(([k])=>AK.add(k)));
   const cl=COLS.filter(([k])=>AK.has(k)&&k!=='n'),gv=(x,k)=>x?x.gt[k]:0,
-    T={R:R?tot(R.gt):null,P:P?tot(P.gt):null},TT=(T.R||0)+(T.P||0),big=(l,j,v,c)=>`<div class="sb ${c||''}"><span>${l}</span><b data-n="${v==null?'':v}">${v==null?'—':v}</b><i lang="ja">${j}</i></div>`,
+    T={R:R?tot(R.gt):null,P:P?tot(P.gt):null},TT=(T.R||0)+(T.P||0),big=(l,j,v,c)=>`<div class="sb ${c||''}"><span>${l}</span><b data-n="${v==null?'':v}">${v==null?'—':v}</b></div>`,
     row=(l,x,c)=>`<tr class="${c||''}"><td>${l}</td>${cl.map(([k])=>`<td class="n">${x?x(k):'—'}</td>`).join('')}<td class="n"><b>${c==='tt'?TT:(c==='r'?T.R:T.P)??'—'}</b></td></tr>`;
-  const sumry=`<section class="sumry" id="sum"><header><h2>Итоги <span lang="ja">総括</span></h2><p>Grand Total из файлов: Record, Report и сумма обоих</p></header>
-    <div class="sbs">${big('Record','記録',T.R,'r')}<span class="pl">＋</span>${big('Report','報告',T.P,'p')}<span class="pl">＝</span>${big('Всего','合計',TT,'tt')}</div>
+  const sumry=`<section class="sumry" id="sum"><header><h2>Итоги</h2><p>Grand Total из файлов: Record, Report и сумма обоих</p></header>
+    <div class="sbs">${big('Record','',T.R,'r')}<span class="pl">+</span>${big('Report','',T.P,'p')}<span class="pl">=</span>${big('Всего','',TT,'tt')}</div>
     <div class="sc"><table><tr><th></th>${cl.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Всего приёмов</th></tr>${row('Record',R&&(k=>gv(R,k)),'r')}${row('Report',P&&(k=>gv(P,k)),'p')}${row('Всего',k=>gv(R,k)+gv(P,k),'tt')}</table></div>
-    ${OKS.length?`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>保存 Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>`:''}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!R||!P?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
+    ${OKS.length?`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>`:''}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!R||!P?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
   $('#res').innerHTML=h+strip+`<div class="tiles">${tl}</div>`+cards.map(c=>ck(c[0],c[1],c[2],c[3],c[4],c[5],c[6])).join('')+sumry;fx(fs,ER)
 }
 
 /* ---------- копия / сброс справочника ---------- */
 async function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({list:ref})],{type:'application/json'}));a.download='calculator_backup_'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}
-async function restore(f){if(!okEdit())return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.list)||!confirm('Заменить справочник данными из копии?'))return;ref=o.list;await saveRef();msg('Справочник восстановлен','ok')}catch(e){msg('Не удалось прочитать копию: '+(e.message||e),'er')}}
+async function restore(f){try{const o=JSON.parse(await f.text());if(!Array.isArray(o.list)||!confirm('Заменить справочник данными из копии?'))return;ref=o.list;await saveRef();msg('Справочник восстановлен','ok')}catch(e){msg('Не удалось прочитать копию: '+(e.message||e),'er')}}
 async function resetRef(){if(!confirm('Вернуть справочник к исходному (из Calculator)? Ваши добавления будут удалены.'))return;ref=SEED.map(x=>({...x}));await saveRef();msg('Справочник сброшен к исходному','ok')}
 
 /* ---------- импорт справочника из Excel: 1-й столбец компания, 2-й кост-код ---------- */
@@ -453,7 +382,7 @@ function dayBody(r){
   const s8=vsec('Есть в Breakdown другого ВГ, но нет на вахте в этот день',r.oa.length,`<div class="chips">${r.oa.map(x=>cp(x.p,x.vg)).join('')}</div>`);
   const s9=isec('Проживают в другом ВГ (принято)',r.ox.length,`<div class="chips">${r.ox.map(x=>cp(x.p,x.vg+(x.st==='tol'?', ±1 день':x.st==='nd'?', числа нет в их Breakdown':''))).join('')}</div>`);
   const s10=isec('Не проживают у нас (список «Не проживающие»)',r.nr.length,`<div class="chips">${r.nr.map(x=>cp(x.p,x.e.c)).join('')}</div>`);
-  const s11=isec('Исключения: в Breakdown и в отчете допустимые опечатки и разница',r.ex.length,`<div class="chips">${r.ex.map(x=>`<span class="chip">${esc(x.k)}<i>${esc(x.e.c||'исключение')}</i></span>`).join('')}</div>`);
+  const s11=isec('Исключения: в Breakdown есть, питания быть не должно',r.ex.length,`<div class="chips">${r.ex.map(x=>`<span class="chip">${esc(x.k)}<i>${esc(x.e.c||'исключение')}</i></span>`).join('')}</div>`);
   const s12=isec('Исключения по кост-коду (принято)',r.xc.length,`<div class="chips">${r.xc.map(x=>cp(x.p,x.p.c+(x.e.c?' · '+x.e.c:''))).join('')}</div>`);
   return s1+s2+s3+s4+s5+s8+s7+s9+s10+s11+s12+s6
 }
@@ -485,7 +414,6 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   if(t.dataset.go){const el=document.getElementById(t.dataset.go);if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
   if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','e','n','r','s0','s1','s2','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));return}
   const a=t.dataset.a;
-  if(a&&['add','addu','del','dis','disr','ali','impadd','imprep','ladd','lbulk','ldel','exq','nrq','rs','rr','rsall'].includes(a)&&!okEdit())return;
   if(a==='pick')$('#fi').click();
   else if(a==='sk'){const b=document.body.classList.toggle('nosky');try{localStorage.setItem('sky',b?'0':'1')}catch(e){}}
   else if(a==='cf'){FILES={R:null,P:null};msg('');render()}
@@ -520,13 +448,10 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   else if(a==='impx'){IMP=null;renderImp()}
   else if(a==='tpl')xlsDl('calculator_template.xlsx',[['Компания','Кост-код'],['TOO EXAMPLE COMPANY','03-1-02-00000-26'],['TOO SECOND COMPANY','KMM-ITE-GEN-00']])
   else if(a==='xp')xlsDl('calculator_'+new Date().toISOString().slice(0,10)+'.xlsx',[['Компания','Кост-код'],...ref.map(x=>[x.o,x.c])])
-  else if(a==='syncnow'){if(DIRTY.size&&PULLED){RETRY=0;flush()}else if(window.FB&&FB.user){setSync('busy');FB.pull().then(()=>msg('Данные обновлены с сервера','ok')).catch(e=>{onPullFail(e);msg('Не удалось обновить: '+(e.message||e),'er')})}}
-  else if(a==='hist')showHist(t.dataset.kind);
-  else if(a==='bkall')backupAll();else if(a==='rsall')$('#fra').click();
+  else if(a==='syncnow'){if(DIRTY.size)flush();else if(window.FB&&FB.user){setSync('busy');FB.pull().then(()=>{LASTSYNC=Date.now();setSync('ok');msg('Данные обновлены с сервера','ok')}).catch(e=>{LASTERR=e;setSync('err');msg('Не удалось обновить: '+(e.message||e),'er')})}}
   else if(a==='bk')backup();else if(a==='rs')$('#fr').click();else if(a==='rr')resetRef()
 });
 document.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.f&&!okEdit()){render();renderLists();return}
   if(t.dataset.l&&t.dataset.f){const x=LST(t.dataset.l)[+t.dataset.i];if(x){x[t.dataset.f]=t.value.trim();saveL(t.dataset.l)}return}
   if(/^sm\d$/.test(t.id)){const i=+t.id.slice(2);SMS[CAMPS[i].id]=t.value;renderSum(i);return}
   if(t.id==='camp'){CUR=+t.value;try{localStorage.setItem('camp',CUR)}catch(e){}activate(cid());render();renderLists();return}
@@ -537,8 +462,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='fxa'){loadAux([...t.files]);t.value=''}
   else if(t.id==='vonly'){VON=t.checked;VER++;renderV()}
   else if(t.id==='fx'){if(t.files[0])impRef(t.files[0]);t.value=''}
-  else if(t.id==='fr'){if(t.files[0])restore(t.files[0]);t.value=''}
-  else if(t.id==='fra'){if(t.files[0])restoreAll(t.files[0]);t.value=''}});
+  else if(t.id==='fr'){if(t.files[0])restore(t.files[0]);t.value=''}});
 $('#q').addEventListener('input',render);
 const dz=$('#dz');['dragover','dragenter'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add('dr')}));
 ['dragleave','drop'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove('dr')}));
@@ -546,7 +470,5 @@ dz.addEventListener('drop',e=>load([...e.dataTransfer.files]));
 [['#dzm',f=>loadMeals(f)],['#dzb',f=>f[0]&&loadBD(f[0])],['#dzx',f=>loadAux(f)]].forEach(([id,fn])=>{const z=$(id);['dragover','dragenter'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.add('dr')}));['dragleave','drop'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.remove('dr')}));z.addEventListener('drop',e=>fn([...e.dataTransfer.files]))});
 try{CUR=Math.min(+localStorage.getItem('camp')||0,CAMPS.length-1)}catch(e){}
 $('#camp').innerHTML=CAMPS.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('');$('#camp').value=CUR;
-if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('online',()=>{RETRY=0;flush()});window.addEventListener('offline',()=>setSync('off'));
-  window.addEventListener('beforeunload',e=>{if(DIRTY.size){e.preventDefault();e.returnValue=''}});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&DIRTY.size){RETRY=0;flush()}})}
-render();const INIT=init();
+if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('online',()=>flush());window.addEventListener('offline',()=>setSync('off'))}
+render();init();

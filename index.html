@@ -4,28 +4,29 @@
 <title>Проверка отчётов по питанию</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;700&family=Noto+Serif:wght@600;700&family=Shippori+Mincho:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head><body>
-<div id="lg" class="lg"><form class="lgc" id="lgf"><div class="hanko" aria-hidden="true">食</div><h2>入口 <small>Вход</small></h2><p class="mu">Доступ только для своих</p>
+<div id="lg" class="lg"><form class="lgc" id="lgf"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></div><h2>Вход в систему</h2><p class="mu">Введите email и пароль вашего городка</p>
 <input type="email" id="le" autocomplete="username" placeholder="Email" required><input type="password" id="lp" autocomplete="current-password" placeholder="Пароль" required>
-<button class="bt pr" id="lb" type="submit">入 Войти</button><div id="lerr" class="er" role="alert"></div></form></div>
+<button class="bt pr" id="lb" type="submit">Войти</button><div id="lerr" class="er" role="alert"></div></form></div>
 <header class="hd">
-  <i class="hm" aria-hidden="true"></i>
   <div class="hd-in">
-    <div class="brand"><span class="hanko" aria-hidden="true">食</span>
-      <div><h1>Проверка отчётов по питанию</h1><p class="jp" lang="ja">食事日報チェック</p></div></div>
-    <div class="hb"><span id="hcamp" class="hchip hid" title="Текущий городок: от него зависят справочник, списки и сводная"></span><button id="sync" type="button" class="hchip sync hid" data-a="syncnow"></button><button id="lo" class="bt ghost hid" title="Выйти" aria-label="Выйти">⏻</button><button class="bt ghost" data-a="sk" title="Лепестки сакуры: вкл/выкл" aria-label="Лепестки сакуры">✿</button><button class="bt ghost" data-a="th" title="Сменить тему: день или ночь" aria-label="Сменить тему">◐</button></div>
+    <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span>
+      <div><h1>Проверка отчётов по питанию</h1><p class="sub0">Проверка файлов, сверка с проживанием, итоги по дням</p></div></div>
+    <div class="hb"><span id="hcamp" class="hchip hid" title="Текущий городок: от него зависят справочник, списки и сводная"></span><button id="sync" type="button" class="hchip sync hid" data-a="syncnow"></button><button class="bt ghost hbtn" data-a="th" title="Сменить тему: светлая или тёмная" aria-label="Сменить тему"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span>Тема</span></button><button id="lo" class="bt ghost hbtn hid" title="Выйти из аккаунта" aria-label="Выйти"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Выйти</span></button></div>
   </div>
-  <nav class="tabs" id="tabs" aria-label="Разделы"><button data-t="c" class="on"><span class="k" lang="ja">検</span>Проверка</button><button data-t="v"><span class="k" lang="ja">照</span>Сверка</button><button data-t="e"><span class="k" lang="ja">例</span>Исключения</button><button data-t="n"><span class="k" lang="ja">外</span>Не проживающие</button><button data-t="r"><span class="k" lang="ja">帳</span>Справочник</button><button data-t="s0"><span class="k" lang="ja">表</span>Сводная Permanent</button><button data-t="s1"><span class="k" lang="ja">表</span>Сводная Kerege</button><button data-t="s2"><span class="k" lang="ja">表</span>Сводная Turan</button><button data-t="h"><span class="k" lang="ja">助</span>Справка</button></nav>
+  <nav class="tabs" id="tabs" aria-label="Разделы"><button data-t="c" class="on" title="Проверка файлов за день или месяц"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span>Проверка</span></button><span class="tsep" aria-hidden="true"></span><button data-t="v" title="Сверка питания с проживанием за месяц"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/><path d="M6 9h1M17 9h1M6 13h1M17 13h1"/></svg><span>Сверка</span></button><button data-t="e" title="Кого и что принимать без замечаний"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8 8 9 4.6-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span>Исключения</span></button><button data-t="n" title="Кто питается у нас, но не живёт у нас"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 11h6"/></svg><span>Не проживающие</span></button><span class="tsep" aria-hidden="true"></span><button data-t="r" title="Правильные пары «компания — кост-код»"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Справочник</span></button><span class="tsep" aria-hidden="true"></span><button data-t="s0" title="Итоги по дням, городок Permanent"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>Сводная Permanent</span></button><button data-t="s1" title="Итоги по дням, городок Kerege"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>Сводная Kerege</span></button><button data-t="s2" title="Итоги по дням, городок Turan"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg><span>Сводная Turan</span></button><span class="tsep" aria-hidden="true"></span><button data-t="h" title="Как пользоваться сайтом"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>Справка</span></button></nav>
 </header>
 <main>
 <div id="msg" role="status"></div>
 
 <section id="p-c">
+<div class="pagehead"><h2>Проверка файлов за день</h2><p>Загрузите файлы Record и Report за один день или Record за весь месяц. Сайт найдёт ошибки, подскажет, что исправить, и поможет сохранить итоги дня в сводную.</p></div>
+<ol class="stepper"><li><b>1</b><div><h3>Загрузите файлы</h3><p>Перетащите Record и Report в рамку ниже</p></div></li><li><b>2</b><div><h3>Разберите замечания</h3><p>Красные плитки показывают, что исправить</p></div></li><li><b>3</b><div><h3>Сохраните день</h3><p>Кнопка внизу, в блоке «Итоги»</p></div></li></ol>
 <div class="bar"><label class="mu">Городок для сохранения&nbsp;<select id="camp"></select></label></div>
 <div class="dz" id="dz">
-  <svg class="torii" viewBox="0 0 64 48" width="58" height="44" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11c15 5 43 5 58 0"/><path d="M9 19h46"/><path d="M16 11v33M48 11v33"/><path d="M27 19v7M37 19v7"/></svg>
+  <svg class="dzico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
   <div class="dz-t">
     <h2>Перетащите файлы Record и Report</h2>
     <p>Meals Sheet Record и Meals report by company. Тип файла определяется сам, проверка запускается сразу. Можно загрузить <b>только Record</b>, в том числе месячный (Details за весь период): тогда проверка идёт по каждому дню отдельно.</p>
@@ -37,39 +38,40 @@
 <div id="res"></div>
 </section>
 
-<section id="p-s0" class="hid"><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm0"></label></div><div id="sumpg0"></div></section>
-<section id="p-s1" class="hid"><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm1"></label></div><div id="sumpg1"></div></section>
-<section id="p-s2" class="hid"><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm2"></label></div><div id="sumpg2"></div></section>
+<section id="p-s0" class="hid"><div class="pagehead"><h2>Сводная Permanent</h2><p>Итоги питания по дням месяца для городка Permanent. Выберите месяц. Дни появляются здесь после того, как вы сохраните их на вкладке «Проверка».</p></div><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm0"></label></div><div id="sumpg0"></div></section>
+<section id="p-s1" class="hid"><div class="pagehead"><h2>Сводная Kerege</h2><p>Итоги питания по дням месяца для городка Kerege. Выберите месяц. Дни появляются здесь после того, как вы сохраните их на вкладке «Проверка».</p></div><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm1"></label></div><div id="sumpg1"></div></section>
+<section id="p-s2" class="hid"><div class="pagehead"><h2>Сводная Turan</h2><p>Итоги питания по дням месяца для городка Turan. Выберите месяц. Дни появляются здесь после того, как вы сохраните их на вкладке «Проверка».</p></div><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm2"></label></div><div id="sumpg2"></div></section>
 <section id="p-v" class="hid">
-<div class="campbar"><span class="kj3" lang="ja">所</span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
+<div class="campbar"><span class="kj3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
 
-<div class="card"><h2>Сверка с Breakdown <span class="jp2" lang="ja">照合</span></h2><p class="mu">Загрузите по два файла (Record и Report) за каждый день месяца, начиная с 1 числа, затем файл Breakdown by Company (проживание). Сайт сверит компании, имена и кост-коды и выдаст результат по каждому числу.</p></div>
+<div class="card"><h2>Сверка с Breakdown</h2><p class="mu">Загрузите по два файла (Record и Report) за каждый день месяца, начиная с 1 числа, затем файл Breakdown by Company (проживание). Сайт сверит компании, имена и кост-коды и выдаст результат по каждому числу.</p></div>
 <div class="vgrid">
 <div class="dz" id="dzm"><span class="vstep">1</span><div class="dz-t"><h2>Файлы питания по дням</h2><p class="mu">Перетащите сразу все файлы Record и Report или выберите их.</p><p class="st" id="vmi">Файлы ещё не загружены</p></div><div class="dz-b"><button class="bt pr" data-a="pickm">Выбрать файлы</button><button class="bt" data-a="cm">Очистить</button></div><input type="file" id="fmf" multiple accept=".xlsx,.xls" class="hid"></div>
 <div class="dz" id="dzb"><span class="vstep">2</span><div class="dz-t"><h2>Breakdown (проживание)</h2><p class="mu">Файл Breakdown by Company с отметками 1 по дням. Объединённые ячейки чистить не нужно.</p><p class="st" id="vbi">Файл ещё не загружен</p></div><div class="dz-b"><button class="bt pr" data-a="pickb">Выбрать файл</button><button class="bt" data-a="cbd">Очистить</button></div><input type="file" id="fbd" accept=".xlsx,.xls" class="hid"></div>
-<div class="dz" id="dzx"><span class="vstep">＋</span><div class="dz-t"><h2>Breakdown других ВГ</h2><p class="mu">Необязательно. Такие же файлы Breakdown из других вахтовых городков: для тех, кто живёт там, а питается у нас. Можно несколько файлов сразу.</p><p class="st" id="vxi">Не загружено (необязательно)</p></div><div class="dz-b"><button class="bt pr" data-a="pickx">Выбрать файлы</button><button class="bt" data-a="cax">Очистить</button></div><input type="file" id="fxa" multiple accept=".xlsx,.xls" class="hid"></div>
+<div class="dz" id="dzx"><span class="vstep">+</span><div class="dz-t"><h2>Breakdown других ВГ</h2><p class="mu">Необязательно. Такие же файлы Breakdown из других вахтовых городков: для тех, кто живёт там, а питается у нас. Можно несколько файлов сразу.</p><p class="st" id="vxi">Не загружено (необязательно)</p></div><div class="dz-b"><button class="bt pr" data-a="pickx">Выбрать файлы</button><button class="bt" data-a="cax">Очистить</button></div><input type="file" id="fxa" multiple accept=".xlsx,.xls" class="hid"></div>
 </div>
-<div class="bar vses"><button class="bt pr" data-a="endsess">Завершить сеанс</button><button class="bt" data-a="newsess">Начать заново</button><button class="bt pr" data-a="xv" title="Скачать оформленный отчёт сверки в Excel">表 Экспорт в Excel</button><span class="mu" id="vss">Сохранённого сеанса нет.</span></div>
+<div class="bar vses"><button class="bt pr" data-a="endsess">Завершить сеанс</button><button class="bt" data-a="newsess">Начать заново</button><button class="bt pr" data-a="xv" title="Скачать оформленный отчёт сверки в Excel">Экспорт в Excel</button><span class="mu" id="vss">Сохранённого сеанса нет.</span></div>
 <div id="vres"></div>
 </section>
 <section id="p-e" class="hid">
-<div class="campbar"><span class="kj3" lang="ja">所</span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
+<div class="campbar"><span class="kj3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
 
-<div class="card"><h2>Исключения <span class="jp2" lang="ja">例外</span></h2><p class="mu">Люди или целые компании, у которых в Breakdown и в отчете есть допустимые различия. Они не считаются «нет питания», а в отчёте подписываются как «Исключение». ФИО пишите как в Breakdown (порядок слов и регистр не важны). Кост-код тоже учитывается: если указать его, совпасть должен и он. Если ФИО оставить пустым, исключение действует на всю компанию и/или на весь кост-код. Исключение с кост-кодом также принимает расхождение кост-кода: если в файле питания стоит именно этот код, замечание «Кост-код не совпадает» не показывается, а в отчёте стоит «Исключение по кост-коду».</p>
+<div class="card"><h2>Исключения</h2><p class="mu">Люди или целые компании, у которых в Breakdown есть единица (проживание), а питания в файлах быть не должно. Они не считаются «нет питания», а в отчёте подписываются как «Исключение». ФИО пишите как в Breakdown (порядок слов и регистр не важны). Кост-код тоже учитывается: если указать его, совпасть должен и он. Если ФИО оставить пустым, исключение действует на всю компанию и/или на весь кост-код. Исключение с кост-кодом также принимает расхождение кост-кода: если в файле питания стоит именно этот код, замечание «Кост-код не совпадает» не показывается, а в отчёте стоит «Исключение по кост-коду».</p>
 <div class="bar"><input type="text" id="Len" placeholder="ФИО (пусто: вся компания)" aria-label="ФИО"><input type="text" id="Leo" placeholder="Компания (необязательно)" aria-label="Компания"><input type="text" id="Lek" placeholder="Кост-код (необязательно)" aria-label="Кост-код"><input type="text" id="Lec" placeholder="Комментарий (почему)" aria-label="Комментарий"><button class="bt pr" data-a="ladd" data-l="e">Добавить</button></div>
 <details class="bulk"><summary>Добавить списком</summary><p class="mu">По одному в строке: <code>ФИО; Компания; Кост-код; Комментарий</code>. Всё, кроме ФИО, необязательно.</p><textarea id="Leb" rows="6" placeholder="Иванов Иван; TOO Пример; 03-1-02-00000-26; водитель, питается в другом месте"></textarea><div class="bar"><button class="bt" data-a="lbulk" data-l="e">Добавить список</button></div></details></div>
-<div class="bar"><span class="mu" id="ecnt"></span><button class="bt" data-a="hist" data-kind="exc">Журнал изменений</button></div><div id="hist-exc"></div>
+<div class="bar"><span class="mu" id="ecnt"></span></div>
 <div class="card sc" id="exl"></div></section>
 <section id="p-n" class="hid">
-<div class="campbar"><span class="kj3" lang="ja">所</span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
+<div class="campbar"><span class="kj3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
 
-<div class="card"><h2>Не проживающие <span class="jp2" lang="ja">外</span></h2><p class="mu">Люди, которые вообще не живут у нас, но питаются. Если такого человека нет в Breakdown, это не ошибка: в проверке и в отчёте он подписывается как «Не проживает у нас». ФИО пишите как в файле питания (порядок слов и регистр не важны). Компания и кост-код необязательны: если указать, совпадение должно быть и по ним (по кост-коду из файла питания).</p>
+<div class="card"><h2>Не проживающие</h2><p class="mu">Люди, которые вообще не живут у нас, но питаются. Если такого человека нет в Breakdown, это не ошибка: в проверке и в отчёте он подписывается как «Не проживает у нас». ФИО пишите как в файле питания (порядок слов и регистр не важны). Компания и кост-код необязательны: если указать, совпадение должно быть и по ним (по кост-коду из файла питания).</p>
 <div class="bar"><input type="text" id="Lnn" placeholder="ФИО" aria-label="ФИО"><input type="text" id="Lno" placeholder="Компания (необязательно)" aria-label="Компания"><input type="text" id="Lnk" placeholder="Кост-код (необязательно)" aria-label="Кост-код"><input type="text" id="Lnc" placeholder="Комментарий (почему)" aria-label="Комментарий"><button class="bt pr" data-a="ladd" data-l="n">Добавить</button></div>
 <details class="bulk"><summary>Добавить списком</summary><p class="mu">По одному в строке: <code>ФИО; Компания; Кост-код; Комментарий</code>. Всё, кроме ФИО, необязательно.</p><textarea id="Lnb" rows="6" placeholder="Иванов Иван; TOO Пример; 03-1-02-00000-26; водитель, питается в другом месте"></textarea><div class="bar"><button class="bt" data-a="lbulk" data-l="n">Добавить список</button></div></details></div>
-<div class="bar"><span class="mu" id="nrc"></span><button class="bt" data-a="hist" data-kind="nres">Журнал изменений</button></div><div id="hist-nres"></div>
+<div class="bar"><span class="mu" id="nrc"></span></div>
 <div class="card sc" id="nrl"></div></section>
 <section id="p-r" class="hid">
-<div class="campbar"><span class="kj3" lang="ja">所</span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
+<div class="campbar"><span class="kj3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span><span>Данные этого раздела хранятся на сервере отдельно для городка <b data-camp></b></span></div>
+<div class="pagehead"><h2>Справочник</h2><p>Список правильных пар «компания — кост-код». Все файлы сверяются с ним один в один. Если в файле появилась новая верная пара, добавьте её здесь или кнопкой у замечания на вкладке «Проверка».</p></div>
 
 <div class="card"><h2>Импорт из Excel</h2>
 <p class="mu">Создайте файл Excel: в первом столбце компании, во втором их кост-коды. Первая строка может быть заголовком. Перед добавлением вы увидите, что именно изменится.</p>
@@ -79,22 +81,20 @@
 <div class="bar"><input type="text" id="no" placeholder="Компания (точное написание)" aria-label="Компания"><input type="text" id="nc" placeholder="Кост-код" aria-label="Кост-код"><button class="bt pr" data-a="add">Добавить</button></div></div>
 <div class="bar"><input type="search" id="q" placeholder="Поиск по справочнику" aria-label="Поиск"><span class="mu" id="rc"></span></div>
 <div class="card sc" id="ref"></div>
-<div class="card"><h2>Копия справочника</h2><p class="mu">Справочник хранится на сервере отдельно для каждого городка. Копию можно скачать для архива или чтобы перенести данные в другой городок.</p>
-<div class="bar"><button class="bt" data-a="bk">Скачать копию</button><button class="bt" data-a="rs">Восстановить из копии</button><button class="bt" data-a="rr">Сбросить к исходному</button><input type="file" id="fr" accept=".json" class="hid"></div>
-<div class="bar"><button class="bt" data-a="bkall">Скачать все данные городка</button><button class="bt" data-a="rsall">Восстановить все данные</button><button class="bt" data-a="hist" data-kind="ref">Журнал справочника</button><input type="file" id="fra" accept=".json" class="hid"></div><p class="mu">«Все данные городка»: справочник, исключения, не проживающие, пары «считать одинаковыми» и «Устранено» одним файлом.</p><div id="hist-ref"></div></div>
+<div class="card"><h2>Копия справочника</h2><p class="mu">Справочник хранится в этом браузере. Скачайте копию, чтобы перенести его на другой компьютер или не потерять.</p>
+<div class="bar"><button class="bt" data-a="bk">Скачать копию</button><button class="bt" data-a="rs">Восстановить из копии</button><button class="bt" data-a="rr">Сбросить к исходному</button><input type="file" id="fr" accept=".json" class="hid"></div></div>
 </section>
 <section id="p-h" class="hid help">
-<div class="card hp-hero"><span class="hp-big" lang="ja" aria-hidden="true">助</span>
-<h2>Справка <span class="jp2" lang="ja">使い方</span></h2>
+<div class="card hp-hero"><h2>Справка</h2>
 <p>Приложение проверяет ежедневные отчёты по питанию (Record и Report), сверяет их с проживанием (Breakdown) за месяц и складывает итоги каждого дня в сводную таблицу городка. Здесь описано всё: что делает каждая вкладка, по каким правилам идёт проверка, где хранятся данные и что делать, если что-то пошло не так.</p>
 <div class="hp-nav"><button data-go="h-start">Быстрый старт</button><button data-go="h-map">Карта вкладок</button><button data-go="h-check">Проверка</button><button data-go="h-recon">Сверка</button><button data-go="h-lists">Исключения и списки</button><button data-go="h-ref">Справочник</button><button data-go="h-sum">Сводные</button><button data-go="h-camps">Городки</button><button data-go="h-server">Сервер и данные</button><button data-go="h-files">Форматы файлов</button><button data-go="h-gloss">Словарь</button><button data-go="h-tips">Чек-листы</button><button data-go="h-faq">Вопросы</button><button data-go="h-trouble">Если что-то не так</button></div>
 <div class="hp-new"><b>Что нового.</b> Справочник, исключения, не проживающие, пары «считать одинаковыми» и отметки «Устранено» теперь хранятся на сервере, <b>отдельно для каждого городка</b>. В шапке появился индикатор сохранения и плашка с названием городка.</div></div>
 
-<div class="hp-sec" id="h-start"><span class="kj" lang="ja">始</span><h2>Быстрый старт</h2></div>
+<div class="hp-sec" id="h-start"><h2>Быстрый старт</h2></div>
 <div class="hp-steps">
 <div class="hp-step"><b class="no">1</b><h3>Войдите</h3><p>Email и пароль вашего городка. В шапке появится плашка «Городок: …» и индикатор сохранения. Проверьте, что городок верный.</p></div>
 <div class="hp-step"><b class="no">2</b><h3>Загрузите файлы</h3><p>Вкладка «Проверка»: перетащите Record и Report за день. Тип файла определяется сам. Можно только Record, в том числе месячный.</p></div>
-<div class="hp-step"><b class="no">3</b><h3>Разберите замечания</h3><p>Печать <b>合</b> значит «в порядке», <b>否</b> значит «есть замечания». Нажмите на плитку, чтобы перейти к подробностям.</p></div>
+<div class="hp-step"><b class="no">3</b><h3>Разберите замечания</h3><p>Зелёная плитка значит «в порядке», красная значит «есть замечания». Нажмите на плитку, чтобы перейти к подробностям.</p></div>
 <div class="hp-step"><b class="no">4</b><h3>Сохраните день</h3><p>Блок «Итоги» и кнопка «Сохранить в сводную». День попадает на сервер и появляется во вкладке сводной.</p></div>
 </div>
 <div class="hp-two">
@@ -103,19 +103,19 @@
 </div>
 <div class="note"><b>Совет.</b> Загружайте оба файла дня сразу: проверки «Takeaway и завтрак» и «Больше одного приёма» сравнивают Record и Report между собой, а «Сохранить в сводную» записывает день целиком.</div>
 
-<div class="hp-sec" id="h-map"><span class="kj" lang="ja">案</span><h2>Карта вкладок</h2></div>
+<div class="hp-sec" id="h-map"><h2>Карта вкладок</h2></div>
 <div class="hp-grid">
-<div class="hp-card"><span class="kj2" lang="ja">検</span><span class="hp-tag">ежедневно</span><h3>Проверка</h3><p>Проверяет файлы одного дня или месяца: кост-коды и компании, takeaway и завтрак, больше одного приёма, итоги внутри файла. Здесь же сохранение дня в сводную.</p><ul><li>Нужно: Record и/или Report</li><li>Результат: плитки 合/否, таблицы замечаний, «Итоги»</li></ul></div>
-<div class="hp-card"><span class="kj2" lang="ja">照</span><span class="hp-tag">за месяц</span><h3>Сверка</h3><p>Сравнивает питание с проживанием по каждому числу месяца: есть ли человек, стоит ли ему единица в этот день, совпадают ли компания и кост-код.</p><ul><li>Нужно: файлы питания, Breakdown, при желании Breakdown других ВГ</li><li>Результат: статус по каждому дню, Excel-отчёт</li></ul></div>
-<div class="hp-card"><span class="kj2" lang="ja">例</span><span class="hp-tag">список</span><h3>Исключения</h3><p>Люди или компании, которые живут у нас (в Breakdown есть единица), а питания быть не должно. Принятый кост-код тоже добавляется сюда.</p></div>
-<div class="hp-card"><span class="kj2" lang="ja">外</span><span class="hp-tag">список</span><h3>Не проживающие</h3><p>Люди, которые питаются у нас, но вообще не живут у нас. Их отсутствие в Breakdown не считается ошибкой.</p></div>
-<div class="hp-card"><span class="kj2" lang="ja">帳</span><span class="hp-tag">эталон</span><h3>Справочник</h3><p>Правильные пары «компания — кост-код» (Calculator). Все файлы сверяются с ним один в один. Есть импорт и выгрузка Excel.</p></div>
-<div class="hp-card"><span class="kj2" lang="ja">表</span><span class="hp-tag">итоги</span><h3>Сводные Permanent, Kerege, Turan</h3><p>Итоги по дням месяца: Contractors, KAL и их сумма, а внизу итоги файлов Record и Report отдельно. У каждого городка своя вкладка.</p></div>
-<div class="hp-card"><span class="kj2" lang="ja">助</span><span class="hp-tag">помощь</span><h3>Справка</h3><p>Эта страница. Вверху кнопки перехода по разделам, внизу вопросы и таблица «Если что-то не так».</p></div>
-<div class="hp-card"><span class="kj2" lang="ja">頭</span><span class="hp-tag">шапка</span><h3>Что в шапке</h3><ul><li><b>Городок: …</b> — от него зависят справочник, списки и сводная</li><li><b>Сохранено на сервере</b> — индикатор записи</li><li><b>⏻</b> выход, <b>✿</b> лепестки, <b>◐</b> тема день/ночь</li></ul></div>
+<div class="hp-card"><span class="hp-tag">ежедневно</span><h3>Проверка</h3><p>Проверяет файлы одного дня или месяца: кост-коды и компании, takeaway и завтрак, больше одного приёма, итоги внутри файла. Здесь же сохранение дня в сводную.</p><ul><li>Нужно: Record и/или Report</li><li>Результат: цветные плитки, таблицы замечаний, «Итоги»</li></ul></div>
+<div class="hp-card"><span class="hp-tag">за месяц</span><h3>Сверка</h3><p>Сравнивает питание с проживанием по каждому числу месяца: есть ли человек, стоит ли ему единица в этот день, совпадают ли компания и кост-код.</p><ul><li>Нужно: файлы питания, Breakdown, при желании Breakdown других ВГ</li><li>Результат: статус по каждому дню, Excel-отчёт</li></ul></div>
+<div class="hp-card"><span class="hp-tag">список</span><h3>Исключения</h3><p>Люди или компании, которые живут у нас (в Breakdown есть единица), а питания быть не должно. Принятый кост-код тоже добавляется сюда.</p></div>
+<div class="hp-card"><span class="hp-tag">список</span><h3>Не проживающие</h3><p>Люди, которые питаются у нас, но вообще не живут у нас. Их отсутствие в Breakdown не считается ошибкой.</p></div>
+<div class="hp-card"><span class="hp-tag">эталон</span><h3>Справочник</h3><p>Правильные пары «компания — кост-код» (Calculator). Все файлы сверяются с ним один в один. Есть импорт и выгрузка Excel.</p></div>
+<div class="hp-card"><span class="hp-tag">итоги</span><h3>Сводные Permanent, Kerege, Turan</h3><p>Итоги по дням месяца: Contractors, KAL и их сумма, а внизу итоги файлов Record и Report отдельно. У каждого городка своя вкладка.</p></div>
+<div class="hp-card"><span class="hp-tag">помощь</span><h3>Справка</h3><p>Эта страница. Вверху кнопки перехода по разделам, внизу вопросы и таблица «Если что-то не так».</p></div>
+<div class="hp-card"><span class="hp-tag">шапка</span><h3>Что в шапке</h3><ul><li><b>Городок: …</b> — от него зависят справочник, списки и сводная</li><li><b>Сохранено на сервере</b> — индикатор записи</li><li><b>Тема</b> — светлая или тёмная, <b>Выйти</b> — выход из аккаунта</li></ul></div>
 </div>
 
-<div class="hp-sec" id="h-check"><span class="kj" lang="ja">検</span><h2>Проверка: подробно</h2></div>
+<div class="hp-sec" id="h-check"><h2>Проверка: подробно</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Файл</th><th>Что можно загрузить</th><th>Примечания</th></tr>
 <tr><td><b>Record</b></td><td>Дневной файл или месячный Details (одна строка на человека на день)</td><td>Строки Total по компаниям и Grand Total используются для сверки итогов. Takeaway и Packed берутся только из Record.</td></tr>
 <tr><td><b>Report</b></td><td>Файл за один день</td><td>Приём пищи считается по отметке времени в столбце. Лист Take away (если есть) участвует в проверке takeaway и завтрака.</td></tr>
@@ -134,11 +134,11 @@
 <h3 class="hp-h3">Итоги и сохранение дня</h3>
 <ul class="hp-ul"><li>Блок «Итоги» показывает Grand Total Record, Report и сумму обоих, а также итоги по блокам KAL и Contractors.</li><li>Кнопка «Сохранить в сводную» включается, когда в файлах одна дата, замечаний нет, а итоги по блокам сходятся с Grand Total. Если кнопка неактивна, причина написана рядом.</li><li>Сохранение <b>перезаписывает день целиком</b>: итоги Contractors и KAL, а также итоги Record и Report отдельно. Поэтому всегда сохраняйте день из полного набора файлов.</li><li>Сохраняется в сводную того городка, который выбран в списке «Городок для сохранения».</li><li>Месячный файл со многими датами сохранить нельзя: сохраняйте день за днём из дневных файлов.</li></ul>
 
-<div class="hp-sec" id="h-recon"><span class="kj" lang="ja">照</span><h2>Сверка: подробно</h2></div>
+<div class="hp-sec" id="h-recon"><h2>Сверка: подробно</h2></div>
 <div class="hp-grid">
 <div class="hp-card"><b class="no">1</b><h3>Файлы питания</h3><p>Все файлы Record и Report месяца, сколько есть: хоть сотнями. Сайт раскладывает их по датам. Повторная загрузка того же дня заменяет прежний.</p></div>
 <div class="hp-card"><b class="no">2</b><h3>Breakdown</h3><p>Файл проживания Breakdown by Company. Объединённые ячейки чистить не нужно. Имя вида «Фамилия, Имя» приводится к «Имя Фамилия».</p></div>
-<div class="hp-card"><b class="no">＋</b><h3>Breakdown других ВГ</h3><p>Необязательно. Файлы других вахтовых городков: для тех, кто живёт там, а питается у нас. Можно несколько сразу.</p></div>
+<div class="hp-card"><b class="no">+</b><h3>Breakdown других ВГ</h3><p>Необязательно. Файлы других вахтовых городков: для тех, кто живёт там, а питается у нас. Можно несколько сразу.</p></div>
 </div>
 <h3 class="hp-h3">В каком порядке проверяется человек</h3>
 <ol class="hp-ol"><li>Ищется имя в Breakdown: точно, затем без учёта регистра, затем без учёта порядка слов и запятых.</li><li>Если не найден: смотрим список «Не проживающие», затем Breakdown других ВГ; иначе это замечание «Нет в Breakdown» с подсказкой похожих имён.</li><li>Если найден: проверяется единица в день питания, а при её отсутствии единица за день до или после (допуск ±1 день).</li><li>Сравнивается компания (с учётом пар «Считать одинаковыми») и кост-код (с учётом «Исключений» по кост-коду).</li><li>Отдельно: люди, у которых в Breakdown единица есть, а питания нет. Если это «Исключение», так и подписывается; иначе идёт в справочный список.</li></ol>
@@ -162,7 +162,7 @@
 <h3 class="hp-h3">Сеанс сверки и Excel</h3>
 <ul class="hp-ul"><li>Загруженные файлы сверки <b>автоматически сохраняются в браузере</b> для вашего аккаунта и возвращаются при следующем входе. «Завершить сеанс» сохраняет и выходит из аккаунта. «Начать заново» очищает всё загруженное.</li><li>Сами файлы Excel никуда не отправляются: на сервер идут только списки и итоги дней.</li><li>«Экспорт в Excel» собирает оформленную книгу: лист «Итог» (результат по каждому числу), лист «Замечания» (все ошибки одной таблицей с фильтром) и лист «Справочно» (допуск ±1 день и люди на вахте без питания). Отличия в именах, компаниях и кост-кодах выделены цветом.</li></ul>
 
-<div class="hp-sec" id="h-lists"><span class="kj" lang="ja">例</span><h2>Исключения, не проживающие и другие списки</h2></div>
+<div class="hp-sec" id="h-lists"><h2>Исключения, не проживающие и другие списки</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Инструмент</th><th>Когда нужен</th><th>Где добавить</th><th>Что меняет в проверке</th></tr>
 <tr><td><b>Исключения</b></td><td>В Breakdown человек на вахте, а питаться он не должен (водитель, питается в другом месте). Или нужно принять другой кост-код.</td><td>Вкладка «Исключения» или кнопка «В исключения» у замечания о кост-коде</td><td>Человек не попадает в «питания нет», а при указанном кост-коде не показывается «Кост-код не совпадает»</td></tr>
 <tr><td><b>Не проживающие</b></td><td>Человек питается у нас, но вообще не живёт у нас.</td><td>Вкладка «Не проживающие» или клик по имени в «Нет в Breakdown»</td><td>Его отсутствие в Breakdown не считается ошибкой</td></tr>
@@ -173,10 +173,10 @@
 <h3 class="hp-h3">Как совпадают записи в списках</h3>
 <ul class="hp-ul"><li><b>ФИО:</b> порядок слов и регистр не важны, запятая считается пробелом. В «Исключениях» пишите как в Breakdown, в «Не проживающих» как в файле питания.</li><li><b>Компания и кост-код</b> необязательны. Если указаны, совпасть должны и они.</li><li>В «Исключениях» пустое ФИО означает: действует на всю компанию и/или на весь кост-код.</li><li><b>Добавить списком:</b> по одному в строке, формат <code>ФИО; Компания; Кост-код; Комментарий</code>. Всё, кроме ФИО, необязательно.</li><li>Комментарий нужен только вам: пишите причину, чтобы позже не гадать.</li><li>Записи редактируются прямо в таблице; удаляются кнопкой ✕.</li></ul>
 
-<div class="hp-sec" id="h-ref"><span class="kj" lang="ja">帳</span><h2>Справочник</h2></div>
+<div class="hp-sec" id="h-ref"><h2>Справочник</h2></div>
 <ul class="hp-ul"><li><b>Что это.</b> Эталонный список пар «компания — кост-код». Сравнение один в один, поэтому любая разница в пробеле, регистре или кавычках — замечание.</li><li><b>Для каждого городка свой.</b> Переключатель городка меняет справочник, исключения и не проживающих вместе с ним. Вверху вкладки написано, для какого городка вы редактируете.</li><li><b>Добавить вручную:</b> поля «Компания» и «Кост-код» и кнопка «Добавить».</li><li><b>Импорт из Excel:</b> первый столбец — компания, второй — кост-код. Первая строка может быть заголовком. Перед добавлением показывается итог: сколько прочитано, сколько новых, сколько уже есть. Можно «Добавить новые» или «Заменить весь справочник». Дубли и лишние пробелы по краям убираются.</li><li><b>Выгрузить текущий справочник</b> и <b>«Скачать пример файла»</b> дают файл в том же формате для редактирования и обратной загрузки.</li><li><b>Копия:</b> «Скачать копию» и «Восстановить из копии» сохраняют справочник в JSON; «Сбросить к исходному» возвращает список из Calculator.</li><li>Поиск вверху ищет по обоим столбцам.</li></ul>
 
-<div class="hp-sec" id="h-sum"><span class="kj" lang="ja">表</span><h2>Сводные таблицы</h2></div>
+<div class="hp-sec" id="h-sum"><h2>Сводные таблицы</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Строка</th><th>Откуда берётся</th></tr>
 <tr><td>Breakfast / Завтрак</td><td>Завтраки из Record и Report вместе</td></tr>
 <tr><td>TAKEAWAY</td><td>Только из Record</td></tr>
@@ -190,7 +190,7 @@
 </table></div>
 <ul class="hp-ul"><li>Для каждого городка три таблицы: <b>Contractors</b>, <b>KAL</b> и <b>KAL + Contractors</b>. Столбцы — дни месяца, воскресенья подсвечены; справа сумма по строке, внизу TOTAL.</li><li>Внизу «Сводка по файлам Record и Report»: итоги каждого файла отдельно и их сумма. Данные есть за дни, сохранённые после появления этой сводки; для остальных пересохраните день.</li><li>Месяц выбирается над таблицами. Сводные хранятся на сервере и доступны с любого компьютера после входа.</li></ul>
 
-<div class="hp-sec" id="h-camps"><span class="kj" lang="ja">家</span><h2>Городки и аккаунты</h2></div>
+<div class="hp-sec" id="h-camps"><h2>Городки и аккаунты</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Городок</th><th>Аккаунт</th><th>Вкладка</th><th>Особенности</th></tr>
 <tr><td>Permanent</td><td>permanent@gmail.com</td><td>Сводная Permanent</td><td>Contractors, KAL и их сумма</td></tr>
 <tr><td>Kerege</td><td>kerege@gmail.com</td><td>Сводная Kerege</td><td>Та же схема, отдельные данные</td></tr>
@@ -198,7 +198,7 @@
 </table></div>
 <ul class="hp-ul"><li>Каждый аккаунт привязан к своему городку и видит только его вкладку сводной и свои данные. Чужая сводная недоступна.</li><li>Привязка задана списком <code>ACCESS</code> в index.html. Аккаунт, которого нет в списке, видит все городки и переключает их в поле «Городок для сохранения».</li><li><b>Что раздельно для каждого городка:</b> справочник, исключения, не проживающие, пары «считать одинаковыми», отметки «Устранено», сводная.</li></ul>
 
-<div class="hp-sec" id="h-server"><span class="kj" lang="ja">蔵</span><h2>Сервер и данные</h2></div>
+<div class="hp-sec" id="h-server"><h2>Сервер и данные</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Данные</th><th>Где хранятся</th><th>Раздельно по городкам</th><th>Если потерять</th></tr>
 <tr><td>Сводные по дням</td><td>Сервер</td><td>Да</td><td>Доступны с любого компьютера после входа</td></tr>
 <tr><td>Справочник</td><td>Сервер + копия в браузере</td><td>Да</td><td>Подтянется с сервера при входе</td></tr>
@@ -210,11 +210,11 @@
 <tr><td>Сеанс сверки</td><td>Браузер, для вашего аккаунта</td><td>Нет</td><td>Загрузить файлы заново</td></tr>
 </table></div>
 <h3 class="hp-h3">Как работает сохранение</h3>
-<ul class="hp-ul"><li>Любая правка справочника или списка сразу попадает в браузер, затем отправляется на сервер. Сервер главный: при входе данные берутся с него.</li><li>В шапке индикатор: <span class="hp-tag ok">Сохранено на сервере</span> всё записано; <span class="hp-tag warn">Сохраняю…</span> идёт запись; <span class="hp-tag er">Не сохранено: N. Повторить</span> запись не удалась, изменения пока только в браузере, нажмите на индикатор; <span class="hp-tag er">Нет связи: пока в браузере</span> интернета нет, изменения отправятся сами, когда он появится.</li><li>Если нажать на индикатор, когда всё сохранено, данные заново загрузятся с сервера. Это удобно, если вы правили на другом компьютере.</li><li><b>Первый вход после обновления.</b> Если на сервере ещё нет данных городка, а в браузере остались старые, сайт спросит, переносить ли их. Городок без данных получает справочник по умолчанию из Calculator.</li><li><b>Одновременная работа.</b> Запись идёт транзакцией, и изменения с двух компьютеров сливаются: добавленное на одном не затирает добавленное на другом. Чужие изменения появляются сами, без обновления страницы.</li><li><b>Защита от потери.</b> Пока данные городка не загружены с сервера, правки списков отключены. Несохранённые изменения переживают обрыв связи и повторяются автоматически; при закрытии вкладки с несохранённым браузер предупредит.</li><li><b>Журнал и копии.</b> У справочника, исключений и не проживающих есть «Журнал изменений»: кто и когда что добавил или удалил. Во вкладке «Справочник» можно скачать и восстановить все данные городка одним файлом.</li><li><b>Что не уходит на сервер:</b> сами Excel-файлы, Breakdown и сеанс сверки. Файлы читаются в браузере.</li></ul>
+<ul class="hp-ul"><li>Любая правка справочника или списка сразу попадает в браузер, затем отправляется на сервер. Сервер главный: при входе данные берутся с него.</li><li>В шапке индикатор: <span class="hp-tag ok">Сохранено на сервере</span> всё записано; <span class="hp-tag warn">Сохраняю…</span> идёт запись; <span class="hp-tag er">Не сохранено: N. Повторить</span> запись не удалась, изменения пока только в браузере, нажмите на индикатор; <span class="hp-tag er">Нет связи: пока в браузере</span> интернета нет, изменения отправятся сами, когда он появится.</li><li>Если нажать на индикатор, когда всё сохранено, данные заново загрузятся с сервера. Это удобно, если вы правили на другом компьютере.</li><li><b>Первый вход после обновления.</b> Если на сервере ещё нет данных вашего городка, справочник и списки из этого браузера один раз переносятся на сервер. Сайт напишет об этом. Остальные городки получают справочник по умолчанию из Calculator.</li><li><b>Одновременная работа.</b> Список сохраняется целиком, и побеждает тот, кто сохранил последним. Если двое одновременно правят один и тот же список под одним аккаунтом, перед правкой нажмите на индикатор, чтобы обновить данные.</li><li><b>Что не уходит на сервер:</b> сами Excel-файлы, Breakdown и сеанс сверки. Файлы читаются в браузере.</li></ul>
 <h3 class="hp-h3">Правила Firestore</h3>
 <p>Данные лежат в <code>users/{uid}</code>: сводные в <code>days</code>, <code>days_kerege</code>, <code>days_turan</code>, а списки в <code>settings/{вид}_{городок}</code> (например, <code>exc_turan</code>). Достаточно правила, по которому каждый вошедший пользователь читает и пишет только свой <code>users/{uid}</code>. Готовый файл <b>firestore.rules</b> лежит рядом с сайтом; вставьте его в Firebase Console → Firestore Database → Правила → Опубликовать. Файл <b>firestore.rules.strict.txt</b> дополнительно ограничивает каждый аккаунт своими коллекциями.</p>
 
-<div class="hp-sec" id="h-files"><span class="kj" lang="ja">紙</span><h2>Форматы файлов</h2></div>
+<div class="hp-sec" id="h-files"><h2>Форматы файлов</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Файл</th><th>Нужные столбцы</th><th>Особенности</th></tr>
 <tr><td><b>Record</b> (Meals Sheet Record, лист Details)</td><td>Person Name, Organization, Cost Code, Date, Nb Meals, 1 - BREAKFAST, 5 - BREAKFAST (TAKE AWAY), 2 - LUNCH, 3 - DINNER, 9 - PACKED MEALS</td><td>Дневной или месячный. Строки Total по компаниям (в месячном формате компания в столбце имени, организация пустая) и Grand Total нужны для сверки итогов.</td></tr>
 <tr><td><b>Report</b> (Meals report by company)</td><td>Full Name, Organization, Cost Code, Date, 1.Breakfast, 2.Lunch, 3.Dinner</td><td>Один день. Приём считается по времени в ячейке. Лист Take away (если есть) используется для проверки takeaway.</td></tr>
@@ -223,7 +223,7 @@
 </table></div>
 <div class="note"><b>Особые заголовки.</b> Столбец со словами <b>Steak</b>, <b>Stake</b> или «Стейк» считается стейком и входит в ужин. Столбец со словом <b>Night</b> или «Ночной» считается ночным обедом и не путается с обычным обедом и ужином. Дата берётся из столбца Date, а если его нет, из имени файла (например, 02.11.2026 или 02_11_2026).</div>
 
-<div class="hp-sec" id="h-gloss"><span class="kj" lang="ja">語</span><h2>Словарь</h2></div>
+<div class="hp-sec" id="h-gloss"><h2>Словарь</h2></div>
 <div class="hp-dl">
 <div><dt>Record</dt><dd>Файл учёта питания (карты и ручные записи), по человеку и по дню.</dd></div>
 <div><dt>Report</dt><dd>Файл отчёта по компаниям: отметки времени приёмов пищи.</dd></div>
@@ -241,15 +241,15 @@
 <div><dt>Не проживающий</dt><dd>Человек, который питается у нас, но не живёт у нас.</dd></div>
 </div>
 
-<div class="hp-sec" id="h-tips"><span class="kj" lang="ja">要</span><h2>Чек-листы и советы</h2></div>
+<div class="hp-sec" id="h-tips"><h2>Чек-листы и советы</h2></div>
 <div class="hp-two">
-<div class="card"><h3>Перед сохранением дня</h3><ul class="hp-ul"><li>Оба файла загружены, дата одна.</li><li>Все плитки 合 или замечания разобраны.</li><li>«Итоги» сошлись с Grand Total.</li><li>Выбран нужный городок.</li><li>В шапке «Сохранено на сервере».</li></ul></div>
+<div class="card"><h3>Перед сохранением дня</h3><ul class="hp-ul"><li>Оба файла загружены, дата одна.</li><li>Все плитки зелёные или замечания разобраны.</li><li>«Итоги» сошлись с Grand Total.</li><li>Выбран нужный городок.</li><li>В шапке «Сохранено на сервере».</li></ul></div>
 <div class="card"><h3>Перед экспортом сверки</h3><ul class="hp-ul"><li>Загружены все дни месяца, нет предупреждения «Нет файлов за числа».</li><li>Загружен Breakdown своего городка и, если нужно, других ВГ.</li><li>Добавлены не проживающие и исключения.</li><li>Нажаты «Считать одинаковыми» для спорных названий.</li></ul></div>
-<div class="card"><h3>При смене аккаунта или компьютера</h3><ul class="hp-ul"><li>Выйдите кнопкой ⏻ и войдите под нужным аккаунтом.</li><li>На общем компьютере после работы нажмите «Начать заново» в сверке.</li><li>Если правили на другом компьютере, нажмите на индикатор сохранения.</li></ul></div>
+<div class="card"><h3>При смене аккаунта или компьютера</h3><ul class="hp-ul"><li>Нажмите «Выйти» и войдите под нужным аккаунтом.</li><li>На общем компьютере после работы нажмите «Начать заново» в сверке.</li><li>Если правили на другом компьютере, нажмите на индикатор сохранения.</li></ul></div>
 <div class="card"><h3>Полезные привычки</h3><ul class="hp-ul"><li>Раз в месяц скачивайте копию справочника.</li><li>Пишите комментарий к каждому исключению.</li><li>Не правьте файл питания руками перед загрузкой: правьте источник.</li><li>После обновления сайта нажмите Ctrl+F5.</li></ul></div>
 </div>
 
-<div class="hp-sec" id="h-faq"><span class="kj" lang="ja">問</span><h2>Частые вопросы</h2></div>
+<div class="hp-sec" id="h-faq"><h2>Частые вопросы</h2></div>
 <div class="card">
 <h3 class="hp-h3">Проверка</h3>
 <details><summary>Кнопка «Сохранить в сводную» неактивна</summary><p>Причина написана рядом. Обычно файлы не загружены, в них больше одной даты, остались замечания, итоги не сходятся с Grand Total или вы не вошли в систему.</p></details>
@@ -270,11 +270,11 @@
 <details><summary>Как добавить новую компанию или кост-код</summary><p>Кнопка «Добавить в справочник» у замечания или вкладка «Справочник»: вручную или импортом Excel (первый столбец компания, второй кост-код).</p></details>
 <details><summary>Почему справочник на другом компьютере тот же</summary><p>Он хранится на сервере для вашего городка и подтягивается при входе. Копия в браузере нужна только как запас.</p></details>
 <details><summary>Я правил справочник, а индикатор показывает «Не сохранено»</summary><p>Запись на сервер не удалась (нет связи или нет доступа). Изменения не потеряны: они в браузере. Нажмите на индикатор, чтобы повторить. Если не помогает, смотрите таблицу «Если что-то не так».</p></details>
-<details><summary>Как поменять тему или отключить лепестки</summary><p>В шапке кнопка ◐ переключает день и ночь, а ✿ включает и выключает лепестки сакуры.</p></details>
-<details><summary>Как выйти из аккаунта</summary><p>Кнопка ⏻ в шапке. В сверке есть ещё «Завершить сеанс»: он сохраняет загруженные файлы и выходит.</p></details>
+<details><summary>Как поменять тему</summary><p>В шапке кнопка «Тема» переключает светлое и тёмное оформление. Выбор запоминается.</p></details>
+<details><summary>Как выйти из аккаунта</summary><p>Кнопка «Выйти» в шапке. В сверке есть ещё «Завершить сеанс»: он сохраняет загруженные файлы и выходит.</p></details>
 </div>
 
-<div class="hp-sec" id="h-trouble"><span class="kj" lang="ja">困</span><h2>Если что-то не так</h2></div>
+<div class="hp-sec" id="h-trouble"><h2>Если что-то не так</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Что видите</th><th>Причина</th><th>Что делать</th></tr>
 <tr><td>«Нет доступа к базе: обнови правила Firestore»</td><td>В Firebase не опубликованы правила для users/{uid}</td><td>Вставьте firestore.rules в Firestore Database → Правила и опубликуйте</td></tr>
 <tr><td>«Неверный email или пароль»</td><td>Ошибка ввода или аккаунта нет</td><td>Проверьте email и пароль, при необходимости попросите администратора</td></tr>
@@ -291,12 +291,11 @@
 </table></div>
 </section>
 </main>
-<footer class="ft"><b aria-hidden="true">終</b>食事日報チェック</footer>
+<footer class="ft">Проверка отчётов по питанию. Файлы обрабатываются в вашем браузере и никуда не отправляются.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
 <script src="export.js"></script>
-<script src="effects.js"></script>
 <script type="module">
 const V="13.3.0",U=n=>`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`,$=s=>document.querySelector(s),lg=$('#lg'),er=$('#lerr');
 try{
@@ -305,28 +304,18 @@ const app=initializeApp({apiKey:"AIzaSyBq_luXBBw9WlsVB0AJAl4gfzkmubRQNXM",authDo
 const KINDS=['ref','exc','nres','alias','dis'];
 const FB=window.FB={user:null,
  async saveDays(col,days){const uid=auth.currentUser.uid;await Promise.all(Object.entries(days).map(([d,v])=>S.setDoc(S.doc(db,'users',uid,col,d),{kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null,at:S.serverTimestamp()})))},
- /* Список (справочник, исключения, не проживающие, пары, «устранено») одного городка: users/{uid}/settings/{вид}_{городок}, документ {list,rev,at,by}.
-    Запись идёт транзакцией: если на сервере уже новая версия (rev не совпал с той, что мы знаем), списки сливаются функцией merge3, а не затираются. */
- async saveSet(camp,kind,list,base,baseRev,merge3,info){const u=auth.currentUser,ref=S.doc(db,'users',u.uid,'settings',kind+'_'+camp);
-  const r=await S.runTransaction(db,async tx=>{const d=await tx.get(ref),cur=d.exists()?d.data():null,rev=cur?(cur.rev||0):0;let out=list,merged=false;
-   if(cur&&rev!==baseRev){out=merge3(kind,base,list,cur.list||[]);merged=true}
-   tx.set(ref,{list:out,rev:rev+1,at:S.serverTimestamp(),by:u.email||''});return{list:out,rev:rev+1,merged}});
-  if(info&&(info.nAdd||info.nDel)){try{await S.addDoc(S.collection(db,'users',u.uid,'history_'+camp+'_'+kind),{...info,merged:r.merged,by:u.email||'',at:S.serverTimestamp()})}catch(e){}}
-  return r},
- /* живая подписка: изменения с других компьютеров приходят сами */
- listen(camp,kind,cb){const u=auth.currentUser;return S.onSnapshot(S.doc(db,'users',u.uid,'settings',kind+'_'+camp),d=>{if(d.exists()&&!d.metadata.hasPendingWrites)cb({list:d.data().list||[],rev:d.data().rev||0})},e=>console.warn('listen',camp,kind,e.code))},
- async history(camp,kind){const u=auth.currentUser,q=S.query(S.collection(db,'users',u.uid,'history_'+camp+'_'+kind),S.orderBy('at','desc'),S.limit(30));
-  return (await S.getDocs(q)).docs.map(d=>{const v=d.data();return{...v,at:v.at&&v.at.toMillis?v.at.toMillis():0}})},
+ /* справочник, исключения, не проживающие, пары «считать одинаковыми», «устранено»: отдельный документ на каждый городок */
+ async saveSet(camp,kind,list){const u=auth.currentUser;await S.setDoc(S.doc(db,'users',u.uid,'settings',kind+'_'+camp),{list,at:S.serverTimestamp(),by:u.email||''})},
  async pull(){const uid=auth.currentUser.uid,ids=ACCESS[(auth.currentUser.email||'').toLowerCase()]||null,days={},sets={};
   for(const c of CAMPS){if(ids&&!ids.includes(c.id))continue;days[c.id]={};
    (await S.getDocs(S.collection(db,'users',uid,c.col))).forEach(d=>{const v=d.data();days[c.id][d.id]={kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null}});
-   sets[c.id]={};await Promise.all(KINDS.map(async k=>{const d=await S.getDoc(S.doc(db,'users',uid,'settings',k+'_'+c.id));if(d.exists())sets[c.id][k]={list:d.data().list||[],rev:d.data().rev||0}}))}
+   sets[c.id]={};await Promise.all(KINDS.map(async k=>{const d=await S.getDoc(S.doc(db,'users',uid,'settings',k+'_'+c.id));if(d.exists())sets[c.id][k]=d.data().list||[]}))}
   const ds=await S.getDoc(S.doc(db,'users',uid,'settings','dis'));
   if(auth.currentUser&&auth.currentUser.uid===uid)window.onFB&&onFB(days,ds.exists()?ds.data().list:[],sets)}};
 /* ВПИШИТЕ email аккаунтов: какой аккаунт к какому городку относится */
 const ACCESS={'permanent@gmail.com':['perm'],'kerege@gmail.com':['kerege'],'turan@gmail.com':['turan']};
 A.onAuthStateChanged(auth,async u=>{FB.user=u;window.setAccess&&setAccess(u&&ACCESS[(u.email||'').toLowerCase()]||null);lg.classList.toggle('hid',!!u);$('#lo').classList.toggle('hid',!u);window.onFB&&onFB({},[]);
- if(u)try{await FB.pull()}catch(e){window.onPullFail&&onPullFail(e);msg(e.code==='permission-denied'?'Нет доступа к базе: обнови правила Firestore (доступ к users/{uid})':'Не удалось загрузить сводную: '+(e.message||e),'er')}});
+ if(u)try{await FB.pull()}catch(e){msg(e.code==='permission-denied'?'Нет доступа к базе: обнови правила Firestore (доступ к users/{uid})':'Не удалось загрузить сводную: '+(e.message||e),'er')}});
 $('#lgf').addEventListener('submit',async e=>{e.preventDefault();er.textContent='';$('#lb').disabled=true;
  try{await A.signInWithEmailAndPassword(auth,$('#le').value.trim(),$('#lp').value);$('#lp').value=''}
  catch(x){er.textContent=/invalid-credential|wrong-password|user-not-found|invalid-email/.test(x.code)?'Неверный email или пароль':/too-many/.test(x.code)?'Слишком много попыток, подожди немного':'Ошибка входа: '+(x.code||x.message)}
