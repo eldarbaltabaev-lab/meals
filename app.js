@@ -5,7 +5,7 @@ const KAZN='KAZ_Minerals_Aktogay',SEED=[...SEED0,...KAZ0.map(c=>({o:KAZN,c}))];
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const kk=(o,c)=>o+'\u0001'+c,nk=s=>String(s??'').toLowerCase().replace(/ё/g,'е').replace(/\s+/g,' ').trim();
 const F=['b','t','l','d','nl','p','s'],COLS=[['b','завтрак'],['t','take away'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed'],['s','стейк'],['n','Nb Meals']];
-let ref=[],rk=new Set(),RO=new Map(),RC=new Map(),FILES={R:null,P:null},ready=false,DIS=new Set(),SUMS={},SMS={},CUR=0;
+let ref=[],rk=new Set(),RO=new Map(),RC=new Map(),FILES={R:null,P:null},ready=false,DIS=new Set(),SUMS={},SMS={},SSUB={},SCO={},CUR=0;
 const CAMPS=[{id:'perm',name:'Permanent',col:'days'},{id:'kerege',name:'Kerege',col:'days_kerege'},{id:'turan',name:'Turan',col:'days_turan'}],KAL=o=>/^kaz[_ ]?minerals/i.test(String(o));
 const KINDS=['ref','exc','nres','alias','dis'];let SET={},DIRTY=new Set(),LOCAL=null,ACCESSIDS=null,LASTSYNC=0,LASTERR=null,FLUSHING=null;
 const cid=()=>CAMPS[CUR].id,mkSet=()=>({ref:SEED.map(x=>({...x})),exc:[],nres:[],alias:[],dis:[]}),ST=()=>SET[cid()]||(SET[cid()]=mkSet());
@@ -196,7 +196,10 @@ function render(){
   const tl=cards.map((c,i)=>`<button class="tile ${c[1]}" data-go="${c[0]}" style="--d:${i*170}ms"><span class="seal">${SEALS[c[1]]}</span><span class="tt">${c[7]}</span><span class="tn">${c[1]==='ok'?'без замечаний':c[4]+' '+c[5]}</span></button>`).join('');
   /* посуточные итоги по блокам KAL / Contractors */
   const DY={},zb=()=>({b:0,t:0,l:0,d:0,nl:0,p:0}),bl=(dt,o)=>{const D=DY[dt]||(DY[dt]={kal:zb(),con:zb()});return KAL(o)?D.kal:D.con};
-  fs.forEach(x=>x.persons.forEach(p=>{if(!p.dt)return;const B=bl(p.dt,p.o);B.b+=p.b;B.l+=p.l;B.d+=p.d+(p.s||0);B.nl+=p.nl||0;B.p+=p.p||0;if(R===x||x.kind==='R')B.t+=p.t||0}));
+  fs.forEach(x=>x.persons.forEach(p=>{if(!p.dt)return;const B=bl(p.dt,p.o);B.b+=p.b;B.l+=p.l;B.d+=p.d+(p.s||0);B.nl+=p.nl||0;B.p+=p.p||0;if(R===x||x.kind==='R')B.t+=p.t||0;
+    const CC=DY[p.dt].co||(DY[p.dt].co={}),ck=nk(p.o)||'-',E=CC[ck]||(CC[ck]={n:String(p.o||'—').trim()||'—',b:0,t:0,l:0,d:0,nl:0,p:0});E.b+=p.b||0;E.l+=p.l||0;E.d+=(p.d||0)+(p.s||0);E.nl+=p.nl||0;E.p+=p.p||0;if(R===x||x.kind==='R')E.t+=p.t||0}));
+  /* по компаниям: массив объектов (вложенные массивы Firestore не принимает) */
+  Object.values(DY).forEach(D=>{D.co=Object.values(D.co||{}).filter(e=>e.b||e.t||e.l||e.d||e.nl||e.p).sort((a,b)=>a.n.localeCompare(b.n,'ru'))});
   /* итоги файлов по дню: сохраняются в сводную отдельно (сводка по Record и Report) */
   {const ks=Object.keys(DY),pk=g=>({b:g.b,t:g.t||0,l:g.l,d:g.d+(g.s||0),nl:g.nl||0,p:g.p||0});if(ks.length===1){DY[ks[0]].rec=R?pk(R.gt):null;DY[ks[0]].rep=P?pk(P.gt):null}}
   const OKS=Object.keys(DY),ER=gl.length+cf.length+dp.length+ni,CH=[['b','завтрак'],['t','takeaway'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed']],ds=k=>OKS.reduce((a,x)=>a+DY[x].kal[k]+DY[x].con[k],0),gs=k=>[R,P].reduce((a,x)=>a+(x?x.gt[k]+(k==='d'?x.gt.s||0:0):0),0),BD=CH.filter(([k])=>ds(k)!==gs(k)),
@@ -260,11 +263,29 @@ function renderSum(i0){const c=CAMPS[i0],el=$('#sumpg'+i0);if(!el)return;const S
    return`<section class="pvb ${cls}"><h3>${ttl} ${mn} ${Y} ${c.name}</h3><div class="sc"><table class="pv"><tr class="dh"><th>Date</th>${I.map(i=>`<th class="${sun(i)?'su':''}">${i}</th>`).join('')}<th class="n">Σ</th></tr>
    ${RW.map(([k,n])=>`<tr><th class="rl">${n}</th>${G.map((g,j)=>`<td class="${k==='d'&&sun(j+1)?'sd':''}">${g?(g[k]??''):''}</td>`).join('')}<td class="n sm">${G.reduce((a,g)=>a+(g?(g[k]||0):0),0)}</td></tr>`).join('')}
    <tr class="tr"><th class="rl">TOTAL</th>${G.map(g=>`<td>${g?tot(g):0}</td>`).join('')}<td class="n sm">${G.reduce((a,g)=>a+(g?tot(g):0),0)}</td></tr></table></div></section>`};
-  el.innerHTML=blk('Contractors',d=>SUM[d]&&SUM[d].con,'c1')+blk('KAL',d=>SUM[d]&&SUM[d].kal,'c2')+blk('KAL + Contractors',d=>SUM[d]&&RW.reduce((o,[k])=>(o[k]=(SUM[d].kal[k]||0)+(SUM[d].con[k]||0),o),{}),'c3')+
+  const sumHtml=blk('Contractors',d=>SUM[d]&&SUM[d].con,'c1')+blk('KAL',d=>SUM[d]&&SUM[d].kal,'c2')+blk('KAL + Contractors',d=>SUM[d]&&RW.reduce((o,[k])=>(o[k]=(SUM[d].kal[k]||0)+(SUM[d].con[k]||0),o),{}),'c3')+
    (ds.some(d=>SUM[d].rec||SUM[d].rep)?`<div class="pvh"><h2>Сводка по файлам Record и Report</h2><p class="mu">Итоги Grand Total каждого файла по дням. Данные есть только за дни, сохранённые после добавления этой сводки.</p></div>`+
     blk('Record',d=>SUM[d]&&SUM[d].rec,'c1')+blk('Report',d=>SUM[d]&&SUM[d].rep,'c2')+
     blk('Record + Report',d=>SUM[d]&&(SUM[d].rec||SUM[d].rep)&&RW.reduce((o,[k])=>(o[k]=((SUM[d].rec||{})[k]||0)+((SUM[d].rep||{})[k]||0),o),{}),'c3'):
-    `<div class="pvh"><h2>Сводка по файлам Record и Report</h2><p class="mu">Пока пусто. Появится после того, как вы сохраните день в сводную: итоги Record и Report сохраняются отдельно.</p></div>`)}
+    `<div class="pvh"><h2>Сводка по файлам Record и Report</h2><p class="mu">Пока пусто. Появится после того, как вы сохраните день в сводную: итоги Record и Report сохраняются отдельно.</p></div>`);
+  const SUB=SSUB[c.id]||'sum',
+  nav=`<div class="subnav" role="tablist"><button role="tab" class="${SUB==='sum'?'on':''}" data-a="ssub" data-i="${i0}" data-v="sum">Суммарная таблица</button><button role="tab" class="${SUB==='co'?'on':''}" data-a="ssub" data-i="${i0}" data-v="co">По компаниям</button></div>`,
+  coHtml=()=>{
+    const SH={b:'Завтрак',t:'Takeaway',l:'Обед',d:'Ужин',nl:'Ночной обед',p:'Packed'},ms=ds.filter(d=>d.startsWith(SM)),have=ms.filter(d=>(SUM[d].co||[]).length),CO=new Map();
+    have.forEach(d=>SUM[d].co.forEach(r=>{const k=nk(r.n);let e=CO.get(k);if(!e)CO.set(k,e={k,name:r.n,days:{},tot:{}});const o=e.days[d]||(e.days[d]={});RW.forEach(([x])=>{o[x]=(o[x]||0)+(r[x]||0);e.tot[x]=(e.tot[x]||0)+(r[x]||0)})}));
+    const all=[...CO.values()].map(e=>(e.sum=RW.reduce((a,[x])=>a+(e.tot[x]||0),0),e)).sort((a,b)=>b.sum-a.sum||a.name.localeCompare(b.name,'ru'));
+    if(!all.length)return`<div class="note">За ${mn} ${Y} данных по компаниям пока нет. Они сохраняются вместе с днём: загрузите Record и Report за день на вкладке «Проверка» и нажмите «Сохранить в сводную». Дни, сохранённые раньше, нужно сохранить заново.</div>`;
+    const sel=SCO[c.id]&&CO.has(SCO[c.id])?SCO[c.id]:all[0].k,E=CO.get(sel),miss=ms.length-have.length,
+    gt=x=>all.reduce((a,e)=>a+(e.tot[x]||0),0);
+    return(miss?`<div class="note wr">Данные по компаниям есть за ${have.length} из ${ms.length} сохранённых дней месяца. Остальные дни сохранены до появления этого раздела: чтобы они попали сюда, загрузите их файлы заново и нажмите «Сохранить в сводную».</div>`:'')+
+    `<div class="card"><h2>Все компании за ${mn} ${Y}</h2><p class="mu">Сумма по дням. Нажмите на компанию, чтобы увидеть её таблицу по дням ниже.</p>
+     <div class="bar"><input type="search" id="cq${i0}" placeholder="Поиск компании" aria-label="Поиск компании"><span class="mu">Компаний: ${all.length}</span></div>
+     <div class="sc"><table class="cotbl"><tr><th>Компания</th>${RW.map(([k])=>`<th class="n">${SH[k]}</th>`).join('')}<th class="n">Всего</th><th class="n">Дней</th></tr>
+     ${all.map(e=>`<tr class="${e.k===sel?'sel':''}" data-a="sco" data-i="${i0}" data-k="${esc(e.k)}" data-s="${esc(nk(e.name))}"><td>${esc(e.name)}</td>${RW.map(([k])=>`<td class="n">${e.tot[k]||''}</td>`).join('')}<td class="n sm"><b>${e.sum}</b></td><td class="n">${Object.keys(e.days).length}</td></tr>`).join('')}
+     <tr class="tt"><td>Итого по компаниям</td>${RW.map(([k])=>`<td class="n">${gt(k)}</td>`).join('')}<td class="n sm"><b>${all.reduce((a,e)=>a+e.sum,0)}</b></td><td></td></tr></table></div></div>
+     <div class="bar"><label class="mu">Компания&nbsp;<select id="cs${i0}">${[...all].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(e=>`<option value="${esc(e.k)}" ${e.k===sel?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label></div>`+
+    blk(E.name,d=>E.days[d]||null,'c1')};
+  el.innerHTML=nav+(SUB==='co'?coHtml():sumHtml)}
 
 /* ---------- сверка с Breakdown (проживание) ---------- */
 let MF=new Map(),BD=null,ALI=new Set(),VON=false,VER=0,VSIG='',AUX=[];
@@ -449,10 +470,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   else if(a==='tpl')xlsDl('calculator_template.xlsx',[['Компания','Кост-код'],['TOO EXAMPLE COMPANY','03-1-02-00000-26'],['TOO SECOND COMPANY','KMM-ITE-GEN-00']])
   else if(a==='xp')xlsDl('calculator_'+new Date().toISOString().slice(0,10)+'.xlsx',[['Компания','Кост-код'],...ref.map(x=>[x.o,x.c])])
   else if(a==='syncnow'){if(DIRTY.size)flush();else if(window.FB&&FB.user){setSync('busy');FB.pull().then(()=>{LASTSYNC=Date.now();setSync('ok');msg('Данные обновлены с сервера','ok')}).catch(e=>{LASTERR=e;setSync('err');msg('Не удалось обновить: '+(e.message||e),'er')})}}
+  else if(a==='ssub'){const i=+t.dataset.i;SSUB[CAMPS[i].id]=t.dataset.v;renderSum(i)}
+  else if(a==='sco'){const i=+t.dataset.i;SCO[CAMPS[i].id]=t.dataset.k;renderSum(i);const b=document.querySelector('#sumpg'+i+' .pvb');if(b)b.scrollIntoView({behavior:'smooth',block:'nearest'})}
   else if(a==='bk')backup();else if(a==='rs')$('#fr').click();else if(a==='rr')resetRef()
 });
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.l&&t.dataset.f){const x=LST(t.dataset.l)[+t.dataset.i];if(x){x[t.dataset.f]=t.value.trim();saveL(t.dataset.l)}return}
+  if(/^cs\d$/.test(t.id)){const i=+t.id.slice(2);SCO[CAMPS[i].id]=t.value;renderSum(i);return}
   if(/^sm\d$/.test(t.id)){const i=+t.id.slice(2);SMS[CAMPS[i].id]=t.value;renderSum(i);return}
   if(t.id==='camp'){CUR=+t.value;try{localStorage.setItem('camp',CUR)}catch(e){}activate(cid());render();renderLists();return}
   if(t.dataset.f){const x=ref[+t.dataset.i];if(x){x[t.dataset.f]=t.value.trim();saveRef()}}
@@ -464,6 +488,7 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(t.id==='fx'){if(t.files[0])impRef(t.files[0]);t.value=''}
   else if(t.id==='fr'){if(t.files[0])restore(t.files[0]);t.value=''}});
 $('#q').addEventListener('input',render);
+document.addEventListener('input',e=>{const t=e.target;if(/^cq\d$/.test(t.id)){const q=nk(t.value);document.querySelectorAll('#sumpg'+t.id.slice(2)+' .cotbl tr[data-s]').forEach(r=>r.classList.toggle('hid',!!q&&!r.dataset.s.includes(q)))}});
 const dz=$('#dz');['dragover','dragenter'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add('dr')}));
 ['dragleave','drop'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove('dr')}));
 dz.addEventListener('drop',e=>load([...e.dataTransfer.files]));

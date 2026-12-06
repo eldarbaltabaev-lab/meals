@@ -188,7 +188,7 @@
 <tr><td>KAL</td><td>Компании KAZ Minerals</td></tr>
 <tr><td>Contractors</td><td>Все остальные компании</td></tr>
 </table></div>
-<ul class="hp-ul"><li>Для каждого городка три таблицы: <b>Contractors</b>, <b>KAL</b> и <b>KAL + Contractors</b>. Столбцы — дни месяца, воскресенья подсвечены; справа сумма по строке, внизу TOTAL.</li><li>Внизу «Сводка по файлам Record и Report»: итоги каждого файла отдельно и их сумма. Данные есть за дни, сохранённые после появления этой сводки; для остальных пересохраните день.</li><li>Месяц выбирается над таблицами. Сводные хранятся на сервере и доступны с любого компьютера после входа.</li></ul>
+<ul class="hp-ul"><li>В каждой сводной два подраздела. <b>Суммарная таблица</b>: Contractors, KAL и KAL + Contractors. <b>По компаниям</b>: таблица всех компаний за месяц с итогами и поиском; нажмите на компанию (или выберите её в списке), чтобы увидеть её питание по дням в том же формате. Данные по компаниям сохраняются вместе с днём, поэтому дни, сохранённые раньше, нужно сохранить заново.</li><li>Для каждого городка три таблицы: <b>Contractors</b>, <b>KAL</b> и <b>KAL + Contractors</b>. Столбцы — дни месяца, воскресенья подсвечены; справа сумма по строке, внизу TOTAL.</li><li>Внизу «Сводка по файлам Record и Report»: итоги каждого файла отдельно и их сумма. Данные есть за дни, сохранённые после появления этой сводки; для остальных пересохраните день.</li><li>Месяц выбирается над таблицами. Сводные хранятся на сервере и доступны с любого компьютера после входа.</li></ul>
 
 <div class="hp-sec" id="h-camps"><h2>Городки и аккаунты</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Городок</th><th>Аккаунт</th><th>Вкладка</th><th>Особенности</th></tr>
@@ -303,12 +303,12 @@ const [{initializeApp},A,S]=await Promise.all([import(U('app')),import(U('auth')
 const app=initializeApp({apiKey:"AIzaSyBq_luXBBw9WlsVB0AJAl4gfzkmubRQNXM",authDomain:"meals-b7377.firebaseapp.com",projectId:"meals-b7377",storageBucket:"meals-b7377.firebasestorage.app",messagingSenderId:"648306044693",appId:"1:648306044693:web:c74e759df279c05a4a031c"}),auth=A.getAuth(app),db=S.getFirestore(app);
 const KINDS=['ref','exc','nres','alias','dis'];
 const FB=window.FB={user:null,
- async saveDays(col,days){const uid=auth.currentUser.uid;await Promise.all(Object.entries(days).map(([d,v])=>S.setDoc(S.doc(db,'users',uid,col,d),{kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null,at:S.serverTimestamp()})))},
+ async saveDays(col,days){const uid=auth.currentUser.uid;await Promise.all(Object.entries(days).map(([d,v])=>S.setDoc(S.doc(db,'users',uid,col,d),{kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null,co:v.co||null,at:S.serverTimestamp()})))},
  /* справочник, исключения, не проживающие, пары «считать одинаковыми», «устранено»: отдельный документ на каждый городок */
  async saveSet(camp,kind,list){const u=auth.currentUser;await S.setDoc(S.doc(db,'users',u.uid,'settings',kind+'_'+camp),{list,at:S.serverTimestamp(),by:u.email||''})},
  async pull(){const uid=auth.currentUser.uid,ids=ACCESS[(auth.currentUser.email||'').toLowerCase()]||null,days={},sets={};
   for(const c of CAMPS){if(ids&&!ids.includes(c.id))continue;days[c.id]={};
-   (await S.getDocs(S.collection(db,'users',uid,c.col))).forEach(d=>{const v=d.data();days[c.id][d.id]={kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null}});
+   (await S.getDocs(S.collection(db,'users',uid,c.col))).forEach(d=>{const v=d.data();days[c.id][d.id]={kal:v.kal,con:v.con,rec:v.rec||null,rep:v.rep||null,co:v.co||null}});
    sets[c.id]={};await Promise.all(KINDS.map(async k=>{const d=await S.getDoc(S.doc(db,'users',uid,'settings',k+'_'+c.id));if(d.exists())sets[c.id][k]=d.data().list||[]}))}
   const ds=await S.getDoc(S.doc(db,'users',uid,'settings','dis'));
   if(auth.currentUser&&auth.currentUser.uid===uid)window.onFB&&onFB(days,ds.exists()?ds.data().list:[],sets)}};
