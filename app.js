@@ -277,9 +277,10 @@ function renderSum(i0){const c=CAMPS[i0],el=$('#sumpg'+i0);if(!el)return;const S
     if(!all.length)return`<div class="note">За ${mn} ${Y} данных по компаниям пока нет. Они сохраняются вместе с днём: загрузите Record и Report за день на вкладке «Проверка» и нажмите «Сохранить в сводную». Дни, сохранённые раньше, нужно сохранить заново.</div>`;
     const sel=SCO[c.id]&&CO.has(SCO[c.id])?SCO[c.id]:all[0].k,E=CO.get(sel),miss=ms.length-have.length,
     gt=x=>all.reduce((a,e)=>a+(e.tot[x]||0),0);
+    window._COX=window._COX||{};window._COX[c.id]={all,RW,SH,SM,Y,M,nd,name:c.name,ms:ms.length,have:have.length,haveDays:have};
     return(miss?`<div class="note wr">Данные по компаниям есть за ${have.length} из ${ms.length} сохранённых дней месяца. Остальные дни сохранены до появления этого раздела: чтобы они попали сюда, загрузите их файлы заново и нажмите «Сохранить в сводную».</div>`:'')+
     `<div class="card"><h2>Все компании за ${mn} ${Y}</h2><p class="mu">Сумма по дням. Нажмите на компанию, чтобы увидеть её таблицу по дням ниже.</p>
-     <div class="bar"><input type="search" id="cq${i0}" placeholder="Поиск компании" aria-label="Поиск компании"><span class="mu">Компаний: ${all.length}</span></div>
+     <div class="bar"><input type="search" id="cq${i0}" placeholder="Поиск компании" aria-label="Поиск компании"><span class="mu">Компаний: ${all.length}</span><button class="bt pr xbtn" data-a="xco" data-i="${i0}" title="Скачать оформленный Excel со сводкой по компаниям за месяц">Экспорт в Excel</button></div>
      <div class="sc"><table class="cotbl"><tr><th>Компания</th>${RW.map(([k])=>`<th class="n">${SH[k]}</th>`).join('')}<th class="n">Всего</th><th class="n">Дней</th></tr>
      ${all.map(e=>`<tr class="${e.k===sel?'sel':''}" data-a="sco" data-i="${i0}" data-k="${esc(e.k)}" data-s="${esc(nk(e.name))}"><td>${esc(e.name)}</td>${RW.map(([k])=>`<td class="n">${e.tot[k]||''}</td>`).join('')}<td class="n sm"><b>${e.sum}</b></td><td class="n">${Object.keys(e.days).length}</td></tr>`).join('')}
      <tr class="tt"><td>Итого по компаниям</td>${RW.map(([k])=>`<td class="n">${gt(k)}</td>`).join('')}<td class="n sm"><b>${all.reduce((a,e)=>a+e.sum,0)}</b></td><td></td></tr></table></div></div>

@@ -234,3 +234,141 @@ document.addEventListener('click',async e=>{
   t.disabled=false
 });
 })();
+
+/* ====================================================================================
+   Экспорт «Сводки по компаниям» в оформленный Excel (ExcelJS).
+   Данные берутся из подраздела «По компаниям» сводной (window._COX, его заполняет app.js).
+   Листы: «Сводка» (итоги и доли по компаниям), «По дням» (тепловая карта компаний по числам),
+          «Детально» (таблица по дням для каждой компании, со ссылками туда и обратно).
+   ==================================================================================== */
+(()=>{
+const P={navy:'FF14284B',blue:'FF1D5FD0',blue2:'FF164CA8',lb:'FFE8F0FD',lb2:'FFD3E2FA',steel:'FFD8DFEA',ink:'FF1A2433',mu:'FF5A6A80',white:'FFFFFFFF',
+  zb:'FFF6F8FB',red:'FFC9302C',redBg:'FFFDECEB',grey:'FFE6EAF0',greyTx:'FF8A97A8',soft:'FFB9CAEB'};
+const F=(o={})=>({name:'Calibri',size:11,color:{argb:P.ink},...o});
+const fl=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+const ln=c=>({style:'thin',color:{argb:c||P.steel}}),bx=c=>({top:ln(c),left:ln(c),bottom:ln(c),right:ln(c)});
+const NF='#,##0;-#,##0;"–"',NF0='#,##0;-#,##0;;@';
+const col=n=>{let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const put=(c,v,o={})=>{c.value=v;c.font=F(o.f);if(o.bg)c.fill=fl(o.bg);c.alignment={vertical:'middle',...(o.al||{})};if(o.b)c.border=o.b;if(o.nf)c.numFmt=o.nf;return c};
+
+function setup(ws,titleRow){
+  ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.3,footer:.3}};
+  if(titleRow)ws.pageSetup.printTitlesRow=titleRow;
+  ws.headerFooter={oddFooter:'&L&8Сводка по компаниям&R&8Страница &P из &N'}
+}
+/* верхняя плашка листа */
+function band(ws,n,title,sub){
+  ws.mergeCells(1,1,1,n);ws.mergeCells(2,1,2,n);
+  for(let c=1;c<=n;c++){ws.getCell(1,c).fill=fl(P.navy);ws.getCell(2,c).fill=fl(P.navy);ws.getCell(3,c).fill=fl(P.blue)}
+  put(ws.getCell(1,1),title,{f:{size:22,bold:true,color:{argb:P.white}},al:{indent:1}});
+  put(ws.getCell(2,1),sub,{f:{size:11.5,color:{argb:P.soft}},al:{indent:1}});
+  ws.getRow(1).height=38;ws.getRow(2).height=24;ws.getRow(3).height=4
+}
+const cf=(ws,ref,hi)=>{try{ws.addConditionalFormatting({ref,rules:[{type:'colorScale',cfvo:[{type:'num',value:0},{type:'max'}],color:[{argb:'FFFFFFFF'},{argb:hi||'FF8DB8F2'}]}]})}catch(e){}};
+
+function build(X){
+  const{all,RW,SH,SM,Y,M,nd,name,ms,have,haveDays}=X,K=RW.map(r=>r[0]),hasD=new Set(haveDays),
+    mn=cap(new Date(Y,M-1,1).toLocaleString('ru',{month:'long'})),
+    now=new Date().toLocaleString('ru',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),
+    sub=`${name}  ·  ${mn} ${Y}  ·  данные за ${have} из ${ms} сохранённых дней  ·  сформировано ${now}`,
+    I=[...Array(nd)].map((_,i)=>i+1),dk=i=>`${SM}-${String(i).padStart(2,'0')}`,sun=i=>new Date(Y,M-1,i).getDay()===0,
+    WD=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],wdn=i=>WD[new Date(Y,M-1,i).getDay()],
+    dayTot=(e,i)=>{const o=e.days[dk(i)];return o?K.reduce((a,k)=>a+(o[k]||0),0):0},
+    H=K.length+4,rowOf=i=>6+i*H;
+  const wb=new ExcelJS.Workbook();wb.creator='Проверка отчётов по питанию';wb.created=new Date();wb.title=`Сводка по компаниям, ${name}, ${mn} ${Y}`;
+
+  /* ------------------------------ лист «Сводка» ------------------------------ */
+  {const N=2+K.length+3,ws=wb.addWorksheet('Сводка',{properties:{tabColor:{argb:P.blue}},views:[{showGridLines:false,state:'frozen',ySplit:7}]});
+   [6,46,...K.map(()=>13),13,9,10].forEach((w,i)=>{ws.getColumn(i+1).width=w});
+   band(ws,N,'Сводка по компаниям',sub);ws.getRow(4).height=8;
+   const total=all.reduce((a,e)=>a+e.sum,0),lead=all[0],
+     tiles=[[1,2,'КОМПАНИЙ',String(all.length)],[3,5,'ВСЕГО ПРИЁМОВ ПИЩИ',total.toLocaleString('ru')],[6,7,'ДНЕЙ С ДАННЫМИ',`${have} из ${ms}`],[8,N,'ЛИДЕР МЕСЯЦА',lead.name]];
+   tiles.forEach(([a,b,lab,val],i)=>{ws.mergeCells(5,a,5,b);for(let c=a;c<=b;c++){const x=ws.getCell(5,c);x.fill=fl(i%2?P.lb:P.lb);x.border={top:ln(P.blue),bottom:ln(P.steel),left:c===a?ln(P.steel):undefined,right:c===b?ln(P.steel):undefined}}
+     const x=ws.getCell(5,a);x.value={richText:[{text:lab+'\n',font:F({size:9,bold:true,color:{argb:P.mu}})},{text:val,font:F({size:i===3?13:20,bold:true,color:{argb:P.navy}})}]};x.alignment={vertical:'middle',horizontal:'left',indent:1,wrapText:true}});
+   ws.getRow(5).height=54;ws.getRow(6).height=8;
+   const HR=7,hdr=['№','Компания',...K.map(k=>SH[k]),'Всего','Дней','Доля'];
+   hdr.forEach((h,i)=>{put(ws.getCell(HR,i+1),h,{f:{bold:true,color:{argb:P.white}},bg:i>=2&&i<2+K.length?P.blue:P.navy,al:{horizontal:i===1?'left':'center',indent:i===1?1:0,wrapText:true},b:bx(P.navy)})});ws.getRow(HR).height=30;
+   const r0=HR+1,rT=r0+all.length,cT=2+K.length+1,cD=cT+1,cS=cT+2,lastK=col(2+K.length);
+   all.forEach((e,i)=>{const r=r0+i,bg=i%2?P.zb:P.white,row=ws.getRow(r);row.height=21;
+     put(ws.getCell(r,1),i+1,{f:{color:{argb:P.mu}},bg,al:{horizontal:'center'},b:bx()});
+     put(ws.getCell(r,2),{text:e.name,hyperlink:`#'Детально'!A${rowOf(i)}`,tooltip:'Открыть таблицу по дням'},{f:{bold:true,underline:true,color:{argb:P.blue2}},bg,al:{indent:1},b:bx()});
+     K.forEach((k,j)=>put(ws.getCell(r,3+j),e.tot[k]||0,{bg,al:{horizontal:'center'},b:bx(),nf:NF}));
+     put(ws.getCell(r,cT),{formula:`SUM(C${r}:${lastK}${r})`,result:e.sum},{f:{bold:true},bg,al:{horizontal:'center'},b:bx(),nf:NF});
+     put(ws.getCell(r,cD),Object.keys(e.days).length,{bg,al:{horizontal:'center'},b:bx(),nf:NF});
+     put(ws.getCell(r,cS),{formula:`${col(cT)}${r}/${col(cT)}$${rT}`,result:total?e.sum/total:0},{bg,al:{horizontal:'center'},b:bx(),nf:'0.0%'})});
+   cf(ws,`${col(cT)}${r0}:${col(cT)}${rT-1}`);
+   put(ws.getCell(rT,1),'',{bg:P.navy,b:bx(P.navy)});put(ws.getCell(rT,2),'Итого по компаниям',{f:{bold:true,size:12,color:{argb:P.white}},bg:P.navy,al:{indent:1},b:bx(P.navy)});
+   K.forEach((k,j)=>{const L=col(3+j);put(ws.getCell(rT,3+j),{formula:`SUM(${L}${r0}:${L}${rT-1})`,result:all.reduce((a,e)=>a+(e.tot[k]||0),0)},{f:{bold:true,color:{argb:P.white}},bg:P.navy,al:{horizontal:'center'},b:bx(P.navy),nf:NF})});
+   put(ws.getCell(rT,cT),{formula:`SUM(${col(cT)}${r0}:${col(cT)}${rT-1})`,result:total},{f:{bold:true,size:12,color:{argb:P.white}},bg:P.navy,al:{horizontal:'center'},b:bx(P.navy),nf:NF});
+   put(ws.getCell(rT,cD),'',{bg:P.navy,b:bx(P.navy)});put(ws.getCell(rT,cS),{formula:`SUM(${col(cS)}${r0}:${col(cS)}${rT-1})`,result:total?1:0},{f:{bold:true,color:{argb:P.white}},bg:P.navy,al:{horizontal:'center'},b:bx(P.navy),nf:'0.0%'});ws.getRow(rT).height=26;
+   ws.autoFilter={from:{row:HR,column:1},to:{row:HR,column:N}};
+   const notes=['Как пользоваться файлом','Нажмите на название компании, чтобы перейти к её таблице по дням на листе «Детально».','Лист «По дням» показывает приёмы пищи каждой компании по числам месяца: чем темнее ячейка, тем больше.','Цифры берутся из сохранённых дней сводной. Если в шапке указано меньше дней, чем сохранено, остальные дни нужно сохранить заново на вкладке «Проверка».'];
+   notes.forEach((t,i)=>{const r=rT+2+i;ws.mergeCells(r,1,r,N);put(ws.getCell(r,1),t,{f:i?{color:{argb:P.mu},size:10.5}:{bold:true,color:{argb:P.navy}},al:{indent:1,wrapText:true}});ws.getRow(r).height=i?20:22});
+   setup(ws,`${HR}:${HR}`)}
+
+  /* ------------------------------ лист «По дням» ------------------------------ */
+  {const N=2+nd+1,ws=wb.addWorksheet('По дням',{properties:{tabColor:{argb:'FF0F766E'}},views:[{showGridLines:false,state:'frozen',xSplit:2,ySplit:6}]});
+   [5,42,...I.map(()=>5.6),9].forEach((w,i)=>{ws.getColumn(i+1).width=w});
+   band(ws,N,'Приёмы пищи по дням',sub);ws.getRow(4).height=8;
+   ws.mergeCells(5,1,6,1);ws.mergeCells(5,2,6,2);
+   put(ws.getCell(5,1),'№',{f:{bold:true,color:{argb:P.white}},bg:P.navy,al:{horizontal:'center'},b:bx(P.navy)});ws.getCell(6,1).fill=fl(P.navy);
+   put(ws.getCell(5,2),'Компания',{f:{bold:true,color:{argb:P.white}},bg:P.navy,al:{indent:1},b:bx(P.navy)});ws.getCell(6,2).fill=fl(P.navy);
+   I.forEach((i,j)=>{const nod=!hasD.has(dk(i)),su=sun(i),a=ws.getCell(5,3+j),b=ws.getCell(6,3+j),bg=nod?P.grey:su?P.redBg:P.navy,fc=nod?P.greyTx:su?P.red:P.white;
+     put(a,i,{f:{bold:true,color:{argb:fc}},bg,al:{horizontal:'center'},b:bx(P.navy)});put(b,wdn(i),{f:{size:9,color:{argb:fc}},bg,al:{horizontal:'center'},b:bx(P.navy)})});
+   ws.mergeCells(5,N,6,N);put(ws.getCell(5,N),'Σ',{f:{bold:true,size:12,color:{argb:P.white}},bg:P.blue,al:{horizontal:'center'},b:bx(P.navy)});ws.getCell(6,N).fill=fl(P.blue);
+   ws.getRow(5).height=22;ws.getRow(6).height=16;
+   const r0=7,rT=r0+all.length,lastD=col(2+nd);
+   all.forEach((e,i)=>{const r=r0+i,bg=i%2?P.zb:P.white;ws.getRow(r).height=20;
+     put(ws.getCell(r,1),i+1,{f:{color:{argb:P.mu}},bg,al:{horizontal:'center'},b:bx()});
+     put(ws.getCell(r,2),{text:e.name,hyperlink:`#'Детально'!A${rowOf(i)}`,tooltip:'Открыть таблицу по дням'},{f:{bold:true,underline:true,color:{argb:P.blue2}},bg,al:{indent:1},b:bx()});
+     I.forEach((d,j)=>{const nod=!hasD.has(dk(d));put(ws.getCell(r,3+j),nod?null:dayTot(e,d),{bg:nod?P.grey:bg,f:{size:10},al:{horizontal:'center'},b:bx(),nf:NF0})});
+     put(ws.getCell(r,N),{formula:`SUM(C${r}:${lastD}${r})`,result:e.sum},{f:{bold:true},bg:P.lb,al:{horizontal:'center'},b:bx(),nf:NF})});
+   cf(ws,`C${r0}:${lastD}${rT-1}`,'FF6FA8F0');
+   put(ws.getCell(rT,1),'',{bg:P.navy,b:bx(P.navy)});put(ws.getCell(rT,2),'Итого за день',{f:{bold:true,size:12,color:{argb:P.white}},bg:P.navy,al:{indent:1},b:bx(P.navy)});
+   I.forEach((d,j)=>{const L=col(3+j),nod=!hasD.has(dk(d)),tv=all.reduce((a,e)=>a+dayTot(e,d),0);put(ws.getCell(rT,3+j),{formula:`SUM(${L}${r0}:${L}${rT-1})`,result:tv},{f:{bold:true,size:10,color:{argb:nod?P.greyTx:P.white}},bg:nod?P.grey:P.navy,al:{horizontal:'center'},b:bx(P.navy),nf:NF0})});
+   put(ws.getCell(rT,N),{formula:`SUM(${col(N)}${r0}:${col(N)}${rT-1})`,result:all.reduce((a,e)=>a+e.sum,0)},{f:{bold:true,size:12,color:{argb:P.white}},bg:P.blue,al:{horizontal:'center'},b:bx(P.navy),nf:NF});ws.getRow(rT).height=26;
+   const lg=rT+2;ws.mergeCells(lg,1,lg,N);put(ws.getCell(lg,1),'Красным отмечены воскресенья. Серым отмечены числа, за которые в сводной нет сохранённых данных по компаниям.',{f:{color:{argb:P.mu},size:10.5},al:{indent:1}});
+   setup(ws,'5:6')}
+
+  /* ------------------------------ лист «Детально» ------------------------------ */
+  {const N=1+nd+1,ws=wb.addWorksheet('Детально',{properties:{tabColor:{argb:'FF5B4FC4'}},views:[{showGridLines:false,state:'frozen',xSplit:1}]});
+   [24,...I.map(()=>5.6),9].forEach((w,i)=>{ws.getColumn(i+1).width=w});
+   band(ws,N,'Таблицы компаний по дням',sub);ws.getRow(4).height=8;
+   ws.mergeCells(5,1,5,N);put(ws.getCell(5,1),'Каждая компания в своём блоке. Кнопка «↑ К списку» возвращает на лист «Сводка».',{f:{color:{argb:P.mu},size:10.5},al:{indent:1}});
+   all.forEach((e,i)=>{const r=rowOf(i);
+     ws.mergeCells(r,1,r,N-5);ws.mergeCells(r,N-4,r,N-2);ws.mergeCells(r,N-1,r,N);
+     for(let c=1;c<=N;c++)ws.getCell(r,c).fill=fl(P.blue);
+     put(ws.getCell(r,1),`${i+1}. ${e.name}`,{f:{bold:true,size:13,color:{argb:P.white}},bg:P.blue,al:{indent:1}});
+     put(ws.getCell(r,N-4),{text:'↑ К списку',hyperlink:`#'Сводка'!A8`,tooltip:'Вернуться к списку компаний'},{f:{size:10.5,underline:true,color:{argb:'FFD3E2FA'}},bg:P.blue,al:{horizontal:'center'}});
+     put(ws.getCell(r,N-1),`Σ ${e.sum.toLocaleString('ru')}`,{f:{bold:true,size:12,color:{argb:P.white}},bg:P.blue,al:{horizontal:'center'}});ws.getRow(r).height=26;
+     const h=r+1;put(ws.getCell(h,1),'Показатель',{f:{bold:true,color:{argb:P.navy}},bg:P.lb2,al:{indent:1},b:bx(P.steel)});
+     I.forEach((d,j)=>{const nod=!hasD.has(dk(d)),su=sun(d);put(ws.getCell(h,2+j),d,{f:{bold:true,size:10,color:{argb:nod?P.greyTx:su?P.red:P.navy}},bg:nod?P.grey:su?P.redBg:P.lb2,al:{horizontal:'center'},b:bx(P.steel)})});
+     put(ws.getCell(h,N),'Σ',{f:{bold:true,color:{argb:P.navy}},bg:P.lb2,al:{horizontal:'center'},b:bx(P.steel)});
+     K.forEach((k,x)=>{const rr=h+1+x,bg=x%2?P.zb:P.white;put(ws.getCell(rr,1),SH[k],{f:{bold:true},bg,al:{indent:1},b:bx()});
+       I.forEach((d,j)=>{const o=e.days[dk(d)],nod=!hasD.has(dk(d));put(ws.getCell(rr,2+j),nod?null:(o?o[k]||0:0),{f:{size:10},bg:nod?P.grey:bg,al:{horizontal:'center'},b:bx(),nf:NF0})});
+       put(ws.getCell(rr,N),{formula:`SUM(B${rr}:${col(1+nd)}${rr})`,result:e.tot[k]||0},{f:{bold:true},bg:P.lb,al:{horizontal:'center'},b:bx(),nf:NF})});
+     const t=h+1+K.length;put(ws.getCell(t,1),'Всего',{f:{bold:true,color:{argb:P.navy}},bg:P.lb2,al:{indent:1},b:bx(P.steel)});
+     I.forEach((d,j)=>{const L=col(2+j);put(ws.getCell(t,2+j),{formula:`SUM(${L}${h+1}:${L}${t-1})`,result:dayTot(e,d)},{f:{bold:true,size:10,color:{argb:P.navy}},bg:P.lb2,al:{horizontal:'center'},b:bx(P.steel),nf:NF0})});
+     put(ws.getCell(t,N),{formula:`SUM(${col(N)}${h+1}:${col(N)}${t-1})`,result:e.sum},{f:{bold:true,size:12,color:{argb:P.white}},bg:P.blue,al:{horizontal:'center'},b:bx(P.blue),nf:NF});ws.getRow(t).height=22})
+   ;setup(ws)}
+  return wb
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-a="xco"]');if(!t)return;
+  if(!window.ExcelJS)return msg('Библиотека ExcelJS не загрузилась. Проверьте интернет и обновите страницу','er');
+  const X=(window._COX||{})[CAMPS[+t.dataset.i].id];
+  if(!X||!X.all||!X.all.length)return msg('Нет данных по компаниям для экспорта','wr');
+  t.disabled=true;
+  try{
+    const wb=build(X),buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download=`Svodka_po_kompaniyam_${X.name.replace(/\s+/g,'_')}_${X.SM}.xlsx`;document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+    msg('Excel сохранён: '+a.download,'ok')
+  }catch(x){console.error(x);msg('Не удалось сформировать Excel: '+(x.message||x),'er')}
+  t.disabled=false
+});
+window.buildCompaniesWorkbook=build;
+})();

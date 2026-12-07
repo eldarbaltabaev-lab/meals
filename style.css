@@ -278,3 +278,5 @@ button.hchip{cursor:pointer;transition:background .15s,border-color .15s}button.
 .cotbl tr.tt td{font-weight:600;border-top:2px solid var(--ink);background:var(--zb)}
 .cotbl td:first-child{white-space:normal;min-width:220px}
 @media(max-width:560px){.subnav{display:flex}.subnav button{flex:1;padding:9px 10px;font-size:14px}}
+
+.xbtn{margin-left:auto}
