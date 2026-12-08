@@ -135,22 +135,43 @@ async function parse(f){
   const tb=`<div class="sc"><table><tr><th></th>${act.map(([,n])=>`<th class="n">${n}</th>`).join('')}</tr>${[['Σ людей',SP],['Σ Total компаний',SC],['Grand Total в файле',GT]].filter(x=>x[1]).map(([l,O])=>`<tr><td>${l}</td>${act.map(([k])=>`<td class="n ${GT&&O[k]!==GT[k]?'er':''}">${O[k]}</td>`).join('')}</tr>`).join('')}</table></div>`;
   return{kind:rep?'P':'R',name:f.name,persons,tk,iss,tb,dates:[...dates].sort(),dfn,gt:GT||SP,hasGT:!!GT,act}
 }
+/* ---------- накопление файлов (режим «Несколько дней») ---------- */
+function mergeFiles(list){
+  if(!list.length)return null;if(list.length===1)return list[0];
+  const gt={},act=new Map();
+  list.forEach(f=>{Object.keys(f.gt||{}).forEach(x=>{gt[x]=(gt[x]||0)+(f.gt[x]||0)});(f.act||[]).forEach(a=>act.set(a[0],a))});
+  return{kind:list[0].kind,name:`${list.length} файлов`,names:list.map(f=>f.name),files:list,persons:list.flatMap(f=>f.persons),tk:list.flatMap(f=>f.tk||[]),
+    iss:list.flatMap(f=>f.iss.map(x=>`[${f.name}] ${x}`)),
+    tb:list.map(f=>(f.iss.length||f.tb)?`<div class="df"><b>${esc(f.name)}</b></div>${f.tb}`:'').join(''),
+    dates:[...new Set(list.flatMap(f=>f.dates))].sort(),dfn:list.some(f=>f.dfn),gt,hasGT:list.every(f=>f.hasGT),act:[...act.values()]}
+}
+function rebuildFiles(){FILES.R=mergeFiles(FL.R);FILES.P=mergeFiles(FL.P)}
+function addFile(o){
+  if(!MULTI){FL[o.kind]=[o];return}
+  const L=FL[o.kind],same=f=>f.name===o.name||(f.dates.length===1&&o.dates.length===1&&f.dates[0]===o.dates[0]),i=L.findIndex(same);
+  if(i>=0)L.splice(i,1,o);else L.push(o)
+}
 async function load(files){
   if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
-  for(const f of files){try{const o=await parse(f);FILES[o.kind]=o;DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
-  msg(er.join(' | '),'er');render()
+  for(const f of files){try{const o=await parse(f);addFile(o);DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
+  rebuildFiles();msg(er.join(' | '),'er');render()
 }
+function syncMode(){
+  document.querySelectorAll('[data-a="mode"]').forEach(b=>{const on=(b.dataset.v==='multi')===MULTI;b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false')});
+  const h=$('#modehint');if(h)h.textContent=MULTI?'Файлы накапливаются: загрузите сразу Record и Report за несколько дней. Сайт проверит каждый день отдельно и сохранит все дни без замечаний одной кнопкой.':'Новый файл того же типа заменяет прежний. Подходит для ежедневной работы с одним днём.'}
 
 /* ---------- отрисовка ---------- */
 const LBL={R:'Record',P:'Report'},SEALS={ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',er:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5v7"/><path d="M12 17.5h.01"/></svg>'};
 const tag=k=>`<span class="tag ${k}">${LBL[k]}</span>`;
 const ck=(id,st,title,sub,n,unit,body)=>`<section class="ck ${st}" id="${id}"><header><div class="ct"><h2>${title}</h2><p>${sub}</p></div>${st==='er'?`<span class="cn"><b>${n}</b>${unit}</span>`:'<span class="cn ok">в порядке</span>'}</header>${body||''}</section>`;
-let SIG='',DAYSEL='';
+let SIG='',DAYSEL='',MULTI=false,FL={R:[],P:[]};
+try{MULTI=localStorage.getItem('multi')==='1'}catch(e){}
 const pkey=n=>nk(String(n??'').replace(/,/g,' '));
 const fdates=x=>x.dates.length>2?`${dmy(x.dates[0]).slice(0,5)} – ${dmy(x.dates[x.dates.length-1]).slice(0,5)} (${x.dates.length} дн.)`:(x.dates.map(dmy).join(', ')||'дата не найдена');
 const fx=(fs,ER)=>{const s=fs.map(x=>x.name+x.persons.length).join('|')+'|'+ER,ch=s!==SIG;SIG=s;$('#res').classList.toggle('stamp',ch);if(!ch)return;
   document.querySelectorAll('.sb b[data-n]').forEach(e=>{const n=+e.dataset.n;if(!n)return;const t0=performance.now(),f=t=>{const k=Math.min(1,(t-t0)/900);e.textContent=Math.round(n*(1-Math.pow(1-k,3)));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})};
 function render(){
+  syncMode();
   const hc=$('#hcamp');if(hc){const lg=!!(window.FB&&FB.user);hc.classList.toggle('hid',!lg);hc.textContent='Городок: '+CAMPS[CUR].name}document.querySelectorAll('[data-camp]').forEach(e=>{e.textContent=CAMPS[CUR].name});
   const R=FILES.R,P=FILES.P,fs=[R,P].filter(Boolean);
   $('#rc').textContent=`Записей: ${ref.length}`;
@@ -158,7 +179,11 @@ function render(){
   $('#ref').innerHTML=`<table><tr><th>Компания</th><th>Кост-код</th><th></th></tr>${RL.map(x=>`<tr><td><input type="text" value="${esc(x.o)}" data-i="${x.i}" data-f="o" aria-label="Компания"></td><td><input type="text" value="${esc(x.c)}" data-i="${x.i}" data-f="c" aria-label="Кост-код"></td><td class="n"><button class="bt sm" data-a="del" data-i="${x.i}" aria-label="Удалить">✕</button></td></tr>`).join('')}</table>`;
   CAMPS.forEach((_,i)=>renderSum(i));renderImp();renderV();renderLists();
   if(!fs.length){$('#res').innerHTML='';SIG='';return}
-  let h=`<div class="files">${fs.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${fdates(x)}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span></div>`).join('')}</div>`;
+  const shown=MULTI?[...FL.R,...FL.P]:fs;
+  let h=`<div class="files">${shown.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${fdates(x)}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span>${MULTI?`<button class="chipx" data-a="rmf" data-k="${x.kind}" data-n="${esc(x.name)}" title="Убрать файл из проверки" aria-label="Убрать файл">✕</button>`:''}</div>`).join('')}</div>`;
+  if(MULTI){const dupD=L=>{const c={};L.forEach(f=>f.dates.forEach(d=>{c[d]=(c[d]||0)+1}));return Object.keys(c).filter(d=>c[d]>1).sort()};
+    [['R',FL.R],['P',FL.P]].forEach(([k,L])=>{const d=dupD(L);if(d.length)h+=`<div class="note wr">В нескольких файлах ${LBL[k]} повторяются даты: ${d.map(dmy).join(', ')}. Эти дни будут посчитаны дважды. Уберите лишний файл кнопкой ✕.</div>`});
+    h+=`<div class="note">Режим «Несколько дней»: загружено Record ${FL.R.length}, Report ${FL.P.length}. Дней в файлах: ${[...new Set(fs.flatMap(x=>x.dates))].length}.</div>`}
   if(R&&P&&P.dates.some(d=>!R.dates.includes(d)))h+=`<div class="note wr">В Report есть даты, которых нет в Record: ${P.dates.filter(d=>!R.dates.includes(d)).map(dmy).join(', ')}</div>`;
   if(R&&P&&R.dates.length>1){const miss=R.dates.filter(d=>!P.dates.includes(d));if(miss.length)h+=`<div class="note">Report загружен за ${P.dates.map(dmy).join(', ')||'—'}. За остальные дни (${miss.length}) Record проверяется без Report.</div>`}
   if(R&&R.dates.length>1&&!P)h+=`<div class="note">Record за период ${fdates(R)}: проверка идёт по каждому дню отдельно. Report можно добавить позже по одному дню.</div>`;
@@ -201,19 +226,26 @@ function render(){
   /* по компаниям: массив объектов (вложенные массивы Firestore не принимает) */
   Object.values(DY).forEach(D=>{D.co=Object.values(D.co||{}).filter(e=>e.b||e.t||e.l||e.d||e.nl||e.p).sort((a,b)=>a.n.localeCompare(b.n,'ru'))});
   /* итоги файлов по дню: сохраняются в сводную отдельно (сводка по Record и Report) */
-  {const ks=Object.keys(DY),pk=g=>({b:g.b,t:g.t||0,l:g.l,d:g.d+(g.s||0),nl:g.nl||0,p:g.p||0});if(ks.length===1){DY[ks[0]].rec=R?pk(R.gt):null;DY[ks[0]].rep=P?pk(P.gt):null}}
+  {const ks=Object.keys(DY),pk=g=>({b:g.b,t:g.t||0,l:g.l,d:g.d+(g.s||0),nl:g.nl||0,p:g.p||0});if(ks.length===1){DY[ks[0]].rec=R?pk(R.gt):null;DY[ks[0]].rep=P?pk(P.gt):null}
+   else ks.forEach(d=>{const sk=x=>{if(!x||!x.persons.some(p=>p.dt===d))return null;const o={b:0,t:0,l:0,d:0,nl:0,p:0};x.persons.forEach(p=>{if(p.dt!==d)return;o.b+=p.b;o.l+=p.l;o.d+=(p.d||0)+(p.s||0);o.nl+=p.nl||0;o.p+=p.p||0;o.t+=p.t||0});return o};DY[d].rec=sk(R);DY[d].rep=sk(P)})}
   const OKS=Object.keys(DY),ER=gl.length+cf.length+dp.length+ni,CH=[['b','завтрак'],['t','takeaway'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed']],ds=k=>OKS.reduce((a,x)=>a+DY[x].kal[k]+DY[x].con[k],0),gs=k=>[R,P].reduce((a,x)=>a+(x?x.gt[k]+(k==='d'?x.gt.s||0:0):0),0),BD=CH.filter(([k])=>ds(k)!==gs(k)),
-  why=!R&&!P?'Загрузите Record или Report':OKS.length!==1?'В файлах должна быть ровно одна дата (сейчас: '+OKS.length+')':R&&P&&R.dates.join()!==P.dates.join()?'Даты Record и Report разные':CAMPS[CUR].id!=='turan'&&ds('nl')>0?'В файлах есть ночной обед: он ведётся только в сводной Turan (выберите городок Turan)':BD.length?'Итоги по блокам не сходятся с Grand Total: '+BD.map(([k,n])=>`${n} ${ds(k)} вместо ${gs(k)}`).join(', '):ER?`Сначала исправь замечания: ${ER}`:'';
-  window._DY=DY;window._ER=ER;window._WHY=why;
+  why=!R&&!P?'Загрузите Record или Report':(!MULTI&&OKS.length!==1)?'В файлах должна быть ровно одна дата (сейчас: '+OKS.length+')':(!MULTI&&R&&P&&R.dates.join()!==P.dates.join())?'Даты Record и Report разные':CAMPS[CUR].id!=='turan'&&ds('nl')>0?'В файлах есть ночной обед: он ведётся только в сводной Turan (выберите городок Turan)':BD.length?'Итоги по блокам не сходятся с Grand Total: '+BD.map(([k,n])=>`${n} ${ds(k)} вместо ${gs(k)}`).join(', '):ER?`Сначала исправь замечания: ${ER}`:'';
+  /* режим «Несколько дней»: какие дни можно сохранить */
+  const RDY=[],SKIP=[],totalsCheck=d=>{const bad=[];for(const[k,n]of CH){let exp=0,can=true;for(const kind of['R','P']){for(const f of FL[kind].filter(f=>f.dates.includes(d))){if(f.dates.length>1||!f.hasGT){can=false;break}exp+=(f.gt[k]||0)+(k==='d'?f.gt.s||0:0)}if(!can)break}
+      if(!can)return'';const got=DY[d].kal[k]+DY[d].con[k];if(got!==exp)bad.push(`${n} ${got} вместо ${exp}`)}return bad.join(', ')};
+  if(MULTI)OKS.forEach(d=>{const bad=[];if(dayN[d])bad.push(`замечаний: ${dayN[d]}`);const tc=totalsCheck(d);if(tc)bad.push('итоги не сходятся с Grand Total ('+tc+')');
+    if(CAMPS[CUR].id!=='turan'&&(DY[d].kal.nl+DY[d].con.nl)>0)bad.push('ночной обед ведётся только в Turan');if(bad.length)SKIP.push({d,why:bad.join(', ')});else RDY.push(d)});
+  window._DY=DY;window._ER=ER;window._WHY=MULTI?(RDY.length?'':'нет дней без замечаний'):why;window._RDY=RDY;
   /* ---------- итоги: Grand Total Record / Report / всего ---------- */
   const tot=o=>o.n||F.reduce((a,k)=>a+o[k],0),AK=new Set();fs.forEach(x=>x.act.forEach(([k])=>AK.add(k)));
   const cl=COLS.filter(([k])=>AK.has(k)&&k!=='n'),gv=(x,k)=>x?x.gt[k]:0,
     T={R:R?tot(R.gt):null,P:P?tot(P.gt):null},TT=(T.R||0)+(T.P||0),big=(l,j,v,c)=>`<div class="sb ${c||''}"><span>${l}</span><b data-n="${v==null?'':v}">${v==null?'—':v}</b></div>`,
     row=(l,x,c)=>`<tr class="${c||''}"><td>${l}</td>${cl.map(([k])=>`<td class="n">${x?x(k):'—'}</td>`).join('')}<td class="n"><b>${c==='tt'?TT:(c==='r'?T.R:T.P)??'—'}</b></td></tr>`;
+  const saveBar=`<div class="bar"><button class="bt pr" data-a="svm" ${RDY.length?'':'disabled'}>Сохранить ${RDY.length} из ${OKS.length} дн. в сводную ${CAMPS[CUR].name}</button><span class="${RDY.length?(RDY.length===OKS.length?'ok':'wr'):'wr'}">${RDY.length===OKS.length?'Все дни без замечаний':SKIP.length+' дн. будут пропущены'}</span></div>${SKIP.length?`<div class="note wr"><b>Не будут сохранены:</b> ${SKIP.map(x=>`${dmy(x.d).slice(0,5)} (${esc(x.why)})`).join('; ')}</div>`:''}${ni?`<div class="note">Есть расхождения итогов внутри файлов: ${ni}. Они не блокируют сохранение дней, но проверьте карточку «Итоги внутри файлов».</div>`:''}`;
   const sumry=`<section class="sumry" id="sum"><header><h2>Итоги</h2><p>Grand Total из файлов: Record, Report и сумма обоих</p></header>
     <div class="sbs">${big('Record','',T.R,'r')}<span class="pl">+</span>${big('Report','',T.P,'p')}<span class="pl">=</span>${big('Всего','',TT,'tt')}</div>
     <div class="sc"><table><tr><th></th>${cl.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Всего приёмов</th></tr>${row('Record',R&&(k=>gv(R,k)),'r')}${row('Report',P&&(k=>gv(P,k)),'p')}${row('Всего',k=>gv(R,k)+gv(P,k),'tt')}</table></div>
-    ${OKS.length?`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>`:''}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!R||!P?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
+    ${!OKS.length?'':MULTI?saveBar:`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>`}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!R||!P?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
   $('#res').innerHTML=h+strip+`<div class="tiles">${tl}</div>`+cards.map(c=>ck(c[0],c[1],c[2],c[3],c[4],c[5],c[6])).join('')+sumry;fx(fs,ER)
 }
 
@@ -269,7 +301,7 @@ function renderSum(i0){const c=CAMPS[i0],el=$('#sumpg'+i0);if(!el)return;const S
     blk('Record + Report',d=>SUM[d]&&(SUM[d].rec||SUM[d].rep)&&RW.reduce((o,[k])=>(o[k]=((SUM[d].rec||{})[k]||0)+((SUM[d].rep||{})[k]||0),o),{}),'c3'):
     `<div class="pvh"><h2>Сводка по файлам Record и Report</h2><p class="mu">Пока пусто. Появится после того, как вы сохраните день в сводную: итоги Record и Report сохраняются отдельно.</p></div>`);
   const SUB=SSUB[c.id]||'sum',
-  nav=`<div class="subnav" role="tablist"><button role="tab" class="${SUB==='sum'?'on':''}" data-a="ssub" data-i="${i0}" data-v="sum">Суммарная таблица</button><button role="tab" class="${SUB==='co'?'on':''}" data-a="ssub" data-i="${i0}" data-v="co">По компаниям</button></div>`,
+  nav=`<div class="subbar"><div class="subnav" role="tablist"><button role="tab" class="${SUB==='sum'?'on':''}" data-a="ssub" data-i="${i0}" data-v="sum">Суммарная таблица</button><button role="tab" class="${SUB==='co'?'on':''}" data-a="ssub" data-i="${i0}" data-v="co">По компаниям</button></div><button class="bt pr" data-a="xsum" data-i="${i0}" title="Скачать оформленный Excel со всей сводной за месяц">Экспорт всей сводной в Excel</button></div>`,
   coHtml=()=>{
     const SH={b:'Завтрак',t:'Takeaway',l:'Обед',d:'Ужин',nl:'Ночной обед',p:'Packed'},ms=ds.filter(d=>d.startsWith(SM)),have=ms.filter(d=>(SUM[d].co||[]).length),CO=new Map();
     have.forEach(d=>SUM[d].co.forEach(r=>{const k=nk(r.n);let e=CO.get(k);if(!e)CO.set(k,e={k,name:r.n,days:{},tot:{}});const o=e.days[d]||(e.days[d]={});RW.forEach(([x])=>{o[x]=(o[x]||0)+(r[x]||0);e.tot[x]=(e.tot[x]||0)+(r[x]||0)})}));
@@ -286,6 +318,7 @@ function renderSum(i0){const c=CAMPS[i0],el=$('#sumpg'+i0);if(!el)return;const S
      <tr class="tt"><td>Итого по компаниям</td>${RW.map(([k])=>`<td class="n">${gt(k)}</td>`).join('')}<td class="n sm"><b>${all.reduce((a,e)=>a+e.sum,0)}</b></td><td></td></tr></table></div></div>
      <div class="bar"><label class="mu">Компания&nbsp;<select id="cs${i0}">${[...all].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(e=>`<option value="${esc(e.k)}" ${e.k===sel?'selected':''}>${esc(e.name)}</option>`).join('')}</select></label></div>`+
     blk(E.name,d=>E.days[d]||null,'c1')};
+  window._SMX=window._SMX||{};window._SMX[c.id]={SUM,RW,SM,Y,M,nd,name:c.name,id:c.id};
   el.innerHTML=nav+(SUB==='co'?coHtml():sumHtml)}
 
 /* ---------- сверка с Breakdown (проживание) ---------- */
@@ -438,7 +471,15 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   const a=t.dataset.a;
   if(a==='pick')$('#fi').click();
   else if(a==='sk'){const b=document.body.classList.toggle('nosky');try{localStorage.setItem('sky',b?'0':'1')}catch(e){}}
-  else if(a==='cf'){FILES={R:null,P:null};msg('');render()}
+  else if(a==='mode'){const m=t.dataset.v==='multi';
+    if(!m&&MULTI&&(FL.R.length>1||FL.P.length>1)){if(!confirm('В режиме «Один день» останется по одному файлу каждого типа (последний загруженный). Продолжить?'))return;FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1);rebuildFiles()}
+    MULTI=m;try{localStorage.setItem('multi',m?'1':'0')}catch(e){}DAYSEL='';render()}
+  else if(a==='rmf'){const L=FL[t.dataset.k];if(L){const i=L.findIndex(f=>f.name===t.dataset.n);if(i>=0)L.splice(i,1);rebuildFiles();DAYSEL='';render()}}
+  else if(a==='svm'){const DY=window._DY||{},ready=window._RDY||[];if(!ready.length)return;const cp=CAMPS[CUR],ex=ready.filter(d=>(SUMS[cp.id]||{})[d]);
+    if(ex.length&&!confirm(`В сводной ${cp.name} уже есть данные за ${ex.length} дн. (${ex.map(d=>d.slice(8)).join(', ')}). Перезаписать?`))return;
+    const pack={};ready.forEach(d=>{pack[d]=DY[d]});
+    DB.save(CUR,pack).then(r=>{SUMS[cp.id]=r;msg(`Сохранено в сводную ${cp.name}: ${ready.length} дн.`,'ok');render()}).catch(e=>msg('Не сохранилось: '+(e.message||e),'er'))}
+  else if(a==='cf'){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL='';msg('');render()}
   else if(a==='add'){const o=$('#no').value.trim(),c=$('#nc').value.trim();if(!o)return msg('Введите название компании','wr');
     if(rk.has(kk(o,c)))return msg('Такая пара уже есть в справочнике','wr');ref.push({o,c});saveRef();$('#no').value=$('#nc').value='';msg('Добавлено в справочник','ok')}
   else if(a==='addu'){const g=window._G[t.dataset.k];if(g&&!rk.has(kk(g.o,g.c))){ref.push({o:g.o,c:g.c});saveRef()}}

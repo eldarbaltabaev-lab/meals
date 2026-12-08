@@ -280,3 +280,6 @@ button.hchip{cursor:pointer;transition:background .15s,border-color .15s}button.
 @media(max-width:560px){.subnav{display:flex}.subnav button{flex:1;padding:9px 10px;font-size:14px}}
 
 .xbtn{margin-left:auto}
+
+.subbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 18px}.subbar .subnav{margin:0}
+.modebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 14px}.modebar .subnav{margin:0}.modebar #modehint{font-size:14px;flex:1 1 280px}
