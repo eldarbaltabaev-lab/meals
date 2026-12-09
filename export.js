@@ -267,7 +267,7 @@ function band(ws,n,title,sub){
 }
 const cf=(ws,ref,hi)=>{try{ws.addConditionalFormatting({ref,rules:[{type:'colorScale',cfvo:[{type:'num',value:0},{type:'max'}],color:[{argb:'FFFFFFFF'},{argb:hi||'FF8DB8F2'}]}]})}catch(e){}};
 
-function build(X){
+function build(X,wb0){
   const{all,RW,SH,SM,Y,M,nd,name,ms,have,haveDays}=X,K=RW.map(r=>r[0]),hasD=new Set(haveDays),
     mn=cap(new Date(Y,M-1,1).toLocaleString('ru',{month:'long'})),
     now=new Date().toLocaleString('ru',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),
@@ -276,7 +276,7 @@ function build(X){
     WD=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],wdn=i=>WD[new Date(Y,M-1,i).getDay()],
     dayTot=(e,i)=>{const o=e.days[dk(i)];return o?K.reduce((a,k)=>a+(o[k]||0),0):0},
     H=K.length+4,rowOf=i=>6+i*H;
-  const wb=new ExcelJS.Workbook();wb.creator='Проверка отчётов по питанию';wb.created=new Date();wb.title=`Сводка по компаниям, ${name}, ${mn} ${Y}`;
+  const wb=wb0||new ExcelJS.Workbook();if(!wb0){wb.creator='Проверка отчётов по питанию';wb.created=new Date();wb.title=`Сводка по компаниям, ${name}, ${mn} ${Y}`}
 
   /* ------------------------------ лист «Сводка» ------------------------------ */
   {const N=2+K.length+3,ws=wb.addWorksheet('Сводка',{properties:{tabColor:{argb:P.blue}},views:[{showGridLines:false,state:'frozen',ySplit:7}]});
@@ -371,4 +371,96 @@ document.addEventListener('click',async e=>{
   t.disabled=false
 });
 window.buildCompaniesWorkbook=build;
+})();
+
+/* ====================================================================================
+   Экспорт ВСЕЙ сводной (кнопка «Экспорт всей сводной в Excel») в оформленный Excel.
+   Данные: window._SMX[городок] (его заполняет renderSum в app.js).
+   Лист «Сводная»: Contractors, KAL, KAL + Contractors и, если сохранены, Record, Report, Record + Report.
+   Если по компаниям есть данные, в книгу добавляются листы «Сводка», «По дням», «Детально».
+   ==================================================================================== */
+(()=>{
+const P={navy:'FF14284B',blue:'FF1D5FD0',teal:'FF0F766E',slate:'FF334155',lb:'FFE8F0FD',steel:'FFD8DFEA',ink:'FF1A2433',mu:'FF5A6A80',white:'FFFFFFFF',
+  zb:'FFF6F8FB',red:'FFC9302C',redBg:'FFFDECEB',soft:'FFB9CAEB'};
+const F=(o={})=>({name:'Calibri',size:11,color:{argb:P.ink},...o});
+const fl=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+const ln=c=>({style:'thin',color:{argb:c||P.steel}}),bx=c=>({top:ln(c),left:ln(c),bottom:ln(c),right:ln(c)});
+const NF='#,##0;-#,##0;"–"';
+const col=n=>{let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const put=(c,v,o={})=>{c.value=v;c.font=F(o.f);if(o.bg)c.fill=fl(o.bg);c.alignment={vertical:'middle',...(o.al||{})};if(o.b)c.border=o.b;if(o.nf)c.numFmt=o.nf;return c};
+const SHORT={b:'Завтрак',t:'Takeaway',l:'Обед',d:'Ужин',nl:'Ночной обед',p:'Packed'};
+
+/* данные по компаниям из сохранённых дней (так же, как подраздел «По компаниям») */
+function companyX(X){
+  const{SUM,RW,SM,Y,M,nd,name}=X,ms=Object.keys(SUM).filter(d=>d.startsWith(SM)).sort(),have=ms.filter(d=>(SUM[d].co||[]).length),CO=new Map();
+  have.forEach(d=>SUM[d].co.forEach(r=>{const k=nk(r.n);let e=CO.get(k);if(!e)CO.set(k,e={k,name:r.n,days:{},tot:{}});const o=e.days[d]||(e.days[d]={});RW.forEach(([x])=>{o[x]=(o[x]||0)+(r[x]||0);e.tot[x]=(e.tot[x]||0)+(r[x]||0)})}));
+  const all=[...CO.values()].map(e=>(e.sum=RW.reduce((a,[x])=>a+(e.tot[x]||0),0),e)).sort((a,b)=>b.sum-a.sum||a.name.localeCompare(b.name,'ru'));
+  return all.length?{all,RW,SH:SHORT,SM,Y,M,nd,name,ms:ms.length,have:have.length,haveDays:have}:null
+}
+
+function build(X){
+  const{SUM,RW,SM,Y,M,nd,name}=X,I=[...Array(nd)].map((_,i)=>i+1),dk=i=>`${SM}-${String(i).padStart(2,'0')}`,sun=i=>new Date(Y,M-1,i).getDay()===0,
+    WD=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],wdn=i=>WD[new Date(Y,M-1,i).getDay()],
+    mn=cap(new Date(Y,M-1,1).toLocaleString('ru',{month:'long'})),mne=new Date(Y,M-1,1).toLocaleString('en',{month:'long'}),
+    ds=Object.keys(SUM).filter(d=>d.startsWith(SM)).sort();
+  if(!ds.length)throw new Error('за выбранный месяц нет сохранённых дней');
+  const now=new Date().toLocaleString('ru',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}),
+    sub=`${name}  ·  ${mn} ${Y}  ·  сохранено дней: ${ds.length}  ·  сформировано ${now}`;
+  const wb=new ExcelJS.Workbook();wb.creator='Проверка отчётов по питанию';wb.created=new Date();wb.title=`Сводная, ${name}, ${mn} ${Y}`;
+  const N=nd+2,ws=wb.addWorksheet('Сводная',{properties:{tabColor:{argb:P.blue}},views:[{showGridLines:false,state:'frozen',xSplit:1,ySplit:3}]});
+  [30,...I.map(()=>5.4),9].forEach((w,i)=>{ws.getColumn(i+1).width=w});
+  ws.mergeCells(1,1,1,N);ws.mergeCells(2,1,2,N);
+  for(let c=1;c<=N;c++){ws.getCell(1,c).fill=fl(P.navy);ws.getCell(2,c).fill=fl(P.navy);ws.getCell(3,c).fill=fl(P.blue)}
+  put(ws.getCell(1,1),`Сводная по питанию: ${name}`,{f:{size:22,bold:true,color:{argb:P.white}},al:{indent:1}});
+  put(ws.getCell(2,1),sub,{f:{size:11.5,color:{argb:P.soft}},al:{indent:1}});
+  ws.getRow(1).height=38;ws.getRow(2).height=24;ws.getRow(3).height=4;
+  let row=5;
+  const section=t=>{ws.mergeCells(row,1,row,N);put(ws.getCell(row,1),t,{f:{bold:true,size:14,color:{argb:P.navy}},al:{indent:1}});
+    for(let c=1;c<=N;c++)ws.getCell(row,c).border={bottom:{style:'medium',color:{argb:P.blue}}};ws.getRow(row).height=26;row+=2};
+  const block=(ttl,get,color)=>{
+    ws.mergeCells(row,1,row,N);for(let c=1;c<=N;c++)ws.getCell(row,c).fill=fl(color);
+    put(ws.getCell(row,1),`${ttl} ${mne} ${Y} ${name}`,{f:{bold:true,size:13,color:{argb:P.white}},bg:color,al:{indent:1}});ws.getRow(row).height=24;row++;
+    const hr=row;put(ws.getCell(hr,1),'Date',{f:{bold:true,color:{argb:P.navy}},bg:P.lb,al:{indent:1},b:bx()});
+    I.forEach((d,j)=>{const su=sun(d);put(ws.getCell(hr,2+j),d,{f:{bold:true,size:10,color:{argb:su?P.red:P.navy}},bg:su?P.redBg:P.lb,al:{horizontal:'center'},b:bx()})});
+    put(ws.getCell(hr,N),'Σ',{f:{bold:true,color:{argb:P.navy}},bg:P.lb,al:{horizontal:'center'},b:bx()});row++;
+    const G=I.map(d=>get(dk(d))),f=row;
+    RW.forEach(([k,n],x)=>{const r=row,bg=x%2?P.zb:P.white;put(ws.getCell(r,1),n,{f:{bold:true},bg,al:{indent:1},b:bx()});let rs=0;
+      I.forEach((d,j)=>{const g=G[j],v=g?(g[k]||0):null;rs+=v||0;const sd=k==='d'&&sun(d);put(ws.getCell(r,2+j),v,{f:{size:10,color:{argb:sd?P.red:P.ink},bold:sd},bg:sd?P.redBg:bg,al:{horizontal:'center'},b:bx(),nf:NF})});
+      put(ws.getCell(r,N),{formula:`SUM(B${r}:${col(1+nd)}${r})`,result:rs},{f:{bold:true},bg:P.lb,al:{horizontal:'center'},b:bx(),nf:NF});row++});
+    const l=row-1,t=row;put(ws.getCell(t,1),'TOTAL',{f:{bold:true,color:{argb:P.white}},bg:color,al:{indent:1},b:bx(color)});let gt=0;
+    I.forEach((d,j)=>{const g=G[j],v=g?RW.reduce((a,[k])=>a+(g[k]||0),0):0;gt+=v;const L=col(2+j);put(ws.getCell(t,2+j),{formula:`SUM(${L}${f}:${L}${l})`,result:v},{f:{bold:true,size:10,color:{argb:P.white}},bg:color,al:{horizontal:'center'},b:bx(color),nf:NF})});
+    put(ws.getCell(t,N),{formula:`SUM(${col(N)}${f}:${col(N)}${l})`,result:gt},{f:{bold:true,size:12,color:{argb:P.white}},bg:color,al:{horizontal:'center'},b:bx(color),nf:NF});ws.getRow(t).height=22;row+=2};
+  const sm=(a,b)=>RW.reduce((o,[k])=>(o[k]=((a||{})[k]||0)+((b||{})[k]||0),o),{});
+  section('Суммарная таблица');
+  block('Contractors',d=>SUM[d]&&SUM[d].con,P.blue);
+  block('KAL',d=>SUM[d]&&SUM[d].kal,P.teal);
+  block('KAL + Contractors',d=>SUM[d]&&sm(SUM[d].kal,SUM[d].con),P.slate);
+  if(ds.some(d=>SUM[d].rec||SUM[d].rep)){
+    section('Сводка по файлам Record и Report');
+    block('Record',d=>SUM[d]&&SUM[d].rec,P.blue);
+    block('Report',d=>SUM[d]&&SUM[d].rep,P.teal);
+    block('Record + Report',d=>SUM[d]&&(SUM[d].rec||SUM[d].rep)&&sm(SUM[d].rec,SUM[d].rep),P.slate)}
+  ws.mergeCells(row,1,row,N);put(ws.getCell(row,1),'Красным отмечены воскресенья (ужин). Пустые ячейки: за это число нет сохранённых данных.',{f:{color:{argb:P.mu},size:10.5},al:{indent:1}});
+  ws.pageSetup={orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.4,right:.4,top:.5,bottom:.6,header:.3,footer:.3}};
+  ws.headerFooter={oddFooter:'&L&8Сводная по питанию&R&8Страница &P из &N'};
+  const cx=companyX(X);if(cx&&window.buildCompaniesWorkbook)window.buildCompaniesWorkbook(cx,wb);
+  return{wb,hasCo:!!cx}
+}
+
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-a="xsum"]');if(!t)return;
+  if(!window.ExcelJS)return msg('Библиотека ExcelJS не загрузилась. Проверьте интернет и обновите страницу','er');
+  const X=(window._SMX||{})[CAMPS[+t.dataset.i].id];
+  if(!X)return msg('В сводной нет данных для экспорта','wr');
+  t.disabled=true;
+  try{
+    const{wb,hasCo}=build(X),buf=await wb.xlsx.writeBuffer(),a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download=`Svodnaya_${X.name.replace(/\s+/g,'_')}_${X.SM}.xlsx`;document.body.appendChild(a);a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+    msg('Excel сохранён: '+a.download+(hasCo?'':'. Данных по компаниям за этот месяц нет, листы по компаниям не добавлены'),'ok')
+  }catch(x){console.error(x);msg('Не удалось сформировать Excel: '+(x.message||x),'er')}
+  t.disabled=false
+});
 })();
