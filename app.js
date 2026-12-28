@@ -103,13 +103,17 @@ const iso=v=>{if(v instanceof Date){const x=new Date(v.getTime()+432e5);return`$
   if(typeof v==='number'&&v>30000&&v<80000){const x=new Date(Math.round((v-25569)*864e5));return`${x.getUTCFullYear()}-${p2(x.getUTCMonth()+1)}-${p2(x.getUTCDate())}`}
   const s=String(v||''),a=s.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);if(a)return`${a[1]}-${p2(a[2])}-${p2(a[3])}`;
   const m=s.match(/(\d{1,2})[-./](\d{1,2})[-./](\d{4})/);return m?`${m[3]}-${p2(m[2])}-${p2(m[1])}`:null};
+/* столбец стейка: STEAK, STAKE, STEK, STEYK, STEACK, стейк, стэйк, стек; кириллические буквы внутри латинского слова (STEАК) тоже понимаем */
+const LAT={'а':'a','е':'e','к':'k','т':'t'},isSteak=c=>/ст[еэ]й?к/.test(c)||/st[ea]+[iy]?c?k/.test(c.replace(/[аект]/g,x=>LAT[x]));
 async function parse(f){
   const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),sh=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),A=sh(wb.SheetNames[0]);
   const h=A.findIndex(r=>r.some(c=>/cost ?code/i.test(c||'')));if(h<0)throw new Error('не найден заголовок таблицы (Cost Code)');
   const H=A[h].map(c=>String(c||'').toLowerCase()),rep=H.some(c=>/full name/.test(c)),ix=re=>H.findIndex(c=>re.test(c));
   const io=ix(/organization/),ic=ix(/cost ?code/),id=(i=>i>=0?i:ix(/date|дата/))(ix(/^(date|дата)/)),inm=Math.max(0,ix(/person name|full name/));
-  const X={b:rep?ix(/breakfast/):H.findIndex(c=>/breakfast/.test(c)&&!/take/.test(c)),t:rep?-1:ix(/take/),l:H.findIndex(c=>/lunch/.test(c)&&!/night|ночн/.test(c)),nl:H.findIndex(c=>/night|ночн/.test(c)),d:H.findIndex(c=>/dinner|ужин/.test(c)&&!/st[ea]+ke?|стейк|night|ночн/.test(c)),p:ix(/packed/),s:ix(/st[ea]+ke?|стейк/),n:ix(/nb meals/)};
-  const num=(r,k)=>X[k]<0?0:(Number(r[X[k]])||0),g=(r,k)=>k==='n'||!rep?num(r,k):(X[k]<0?0:(r[X[k]]!=null&&r[X[k]]!==''?1:0));
+  const X={b:rep?ix(/breakfast/):H.findIndex(c=>/breakfast/.test(c)&&!/take/.test(c)),t:rep?-1:H.findIndex(c=>/take/.test(c)&&!isSteak(c)),l:H.findIndex(c=>/lunch/.test(c)&&!/night|ночн/.test(c)&&!isSteak(c)),nl:H.findIndex(c=>/night|ночн/.test(c)&&!isSteak(c)),d:H.findIndex(c=>/dinner|ужин/.test(c)&&!/night|ночн/.test(c)&&!isSteak(c)),p:ix(/packed/),s:H.findIndex(isSteak),n:ix(/nb meals/)};
+  /* столбцов стейка может быть несколько: складываем все. UNK — столбцы, которые сайт не знает (для подсказки в замечании) */
+  const SX=H.map((c,i)=>isSteak(c)?i:-1).filter(i=>i>=0),USED=new Set([io,ic,id,inm,...SX,...Object.values(X)]),UNK=H.map((c,i)=>i).filter(i=>!USED.has(i)),lost={};
+  const cols=k=>k==='s'?SX:X[k]<0?[]:[X[k]],num=(r,k)=>cols(k).reduce((a,i)=>a+(Number(r[i])||0),0),g=(r,k)=>k==='n'||!rep?num(r,k):cols(k).reduce((a,i)=>a+(r[i]!=null&&r[i]!==''?1:0),0);
   const zr=()=>({b:0,t:0,l:0,d:0,nl:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null;
   for(const r of A.slice(h+1)){const o=r[io],nmv=String(r[inm]??'').trim(),os=o==null?'':String(o).trim(),hasD=r[id]!=null&&String(r[id]).trim()!=='';
     if(!os&&!nmv)continue;
@@ -121,7 +125,9 @@ async function parse(f){
     const v={};COLS.forEach(([k])=>v[k]=g(r,k));const nm=String(r[inm]??'').trim(),d=iso(r[id]);if(d)dates.add(d);
     persons.push({nm,k:pkey(nm),o:String(o??''),c:String(r[ic]??''),...v,dt:d||''});
     const Po=P[os]||(P[os]=zr());COLS.forEach(([k])=>Po[k]+=v[k]);
-    const cnt=F.reduce((a,k)=>a+v[k],0);if(X.n>=0&&v.n!==cnt)bp.push(`${nm} («${os}»): Nb Meals ${v.n}, по колонкам ${cnt}`)}
+    const cnt=F.reduce((a,k)=>a+v[k],0);if(X.n>=0&&v.n!==cnt){
+      const u=v.n>cnt?UNK.filter(i=>{const q=Number(r[i]);return q>0&&q<=v.n-cnt}).map(i=>String(A[h][i]||'').trim()||'без названия, '+XLSX.utils.encode_col(i)):[];u.forEach(n=>lost[n]=(lost[n]||0)+1);
+      bp.push(`${nm} («${os}»): Nb Meals ${v.n}, по колонкам ${cnt}${u.length?`. Не распознан столбец: ${u.map(n=>`«${n}»`).join(', ')}`:''}`)}}
   let dfn=false;if(!dates.size){const fd=iso(f.name);if(fd){dates.add(fd);persons.forEach(p=>p.dt=fd);dfn=true}}
   const iss=[],act=COLS.filter(([k])=>X[k]>=0),cmp=(lab,a,b,la,lb)=>{const d=act.filter(([k])=>a[k]!==b[k]);if(d.length)iss.push(`${lab}: `+d.map(([k,n])=>`${n} — ${la} ${a[k]}, ${lb} ${b[k]}`).join('; '))};
   const sm=O=>Object.values(O).reduce((a,x)=>{COLS.forEach(([k])=>a[k]+=x[k]);return a},zr());
@@ -129,6 +135,7 @@ async function parse(f){
   else[...new Set([...Object.keys(P),...Object.keys(CT)])].forEach(n=>{if(!CT[n])iss.push(`«${n}»: нет строки Total`);else cmp(`«${n}»`,CT[n],P[n]||zr(),'Total','люди')});
   const SP=sm(P),SC=sm(CT);
   if(GT){cmp('Σ Total компаний ≠ Grand Total',SC,GT,'Σ Total','Grand Total');cmp('Σ людей ≠ Grand Total',SP,GT,'Σ людей','Grand Total')}else iss.push('В файле нет строки Grand Total');
+  Object.entries(lost).forEach(([n,c])=>iss.push(`Столбец «${n}» сайт не знает, приёмы из него не посчитаны (людей: ${c})`));
   if(bp.length){iss.push(`Nb Meals не равен числу приёмов у людей (${bp.length}):`);bp.slice(0,15).forEach(x=>iss.push('→ '+x));if(bp.length>15)iss.push(`→ … и ещё ${bp.length-15}`)}
   const tk=[],ts=rep&&wb.SheetNames.find(n=>/take ?away/i.test(n));
   if(ts)for(const r of sh(ts)){const n=String(r[0]??'').trim();if(n&&!/name|имя/i.test(n))tk.push({nm:n,o:String(r[1]??''),d:dates.size===1?[...dates][0]:''})}
