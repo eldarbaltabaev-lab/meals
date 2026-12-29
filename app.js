@@ -172,6 +172,8 @@ async function loadDay(){if(!dayOn()||FL.R.length||FL.P.length)return;
     rebuildFiles();DAYSEL='';render();
     msg(`Файлы на вкладке «Проверка» восстановлены (загружены ${fmtAt(o.at)}): ${[...FL.R,...FL.P].map(f=>f.name).join(', ')}. Чтобы убрать их, нажмите «Очистить загруженное».`,'ok')
   }catch(e){msg('Не удалось восстановить файлы на вкладке «Проверка»: '+(e.message||e),'er')}}
+/* эффект стиля после удачного действия (штамп, чайки или звёзды) приходит из /common/fx.js; без него ничего не происходит */
+const cheer=t=>{try{window.SUITE&&SUITE.cheer&&SUITE.cheer(t)}catch(e){}};
 function dropDay(){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL=''}
 /* выход из аккаунта: файлы этой вкладки браузера стираются и из памяти браузера */
 async function wipeDay(){try{for(const x in await IDB.all())if(x.startsWith('day:')&&x.endsWith(':'+DAYID))await IDB.del(x)}
@@ -184,7 +186,7 @@ function addFile(o){
 async function load(files){
   if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
   for(const f of files){try{const o=await parse(f);addFile(o);DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
-  rebuildFiles();msg(er.join(' | '),'er');render();saveDay()
+  rebuildFiles();msg(er.join(' | '),'er');render();saveDay();if(!er.length&&$('#res .tile')&&!$('#res .tile.er'))cheer('Без замечаний')
 }
 function syncMode(){
   document.querySelectorAll('[data-a="mode"]').forEach(b=>{const on=(b.dataset.v==='multi')===MULTI;b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false')});
@@ -528,7 +530,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   else if(a==='disr'){if(confirm(`Вернуть все скрытые предупреждения (${DIS.size})?`)){DIS.clear();saveDis()}}
   else if(a==='sv'){const DY=window._DY||{},n=Object.keys(DY).length;if(!n||window._WHY)return;
     const cp=CAMPS[CUR],i0=CUR;if((SUMS[cp.id]||{})[Object.keys(DY)[0]]&&!confirm(`В сводной ${cp.name} за ${Object.keys(DY)[0]} уже есть данные. Перезаписать?`))return;
-    DB.save(i0,DY).then(r=>{SUMS[cp.id]=r;msg(`Сохранено в сводную ${cp.name}: ${n} дн.`,'ok');render()}).catch(e=>msg('Не сохранилось: '+(e.message||e),'er'))}
+    DB.save(i0,DY).then(r=>{SUMS[cp.id]=r;msg(`Сохранено в сводную ${cp.name}: ${n} дн.`,'ok');render();cheer(n>1?'Дни сохранены':'День сохранён')}).catch(e=>msg('Не сохранилось: '+(e.message||e),'er'))}
   else if(a==='pickm')$('#fmf').click();
   else if(a==='pickb')$('#fbd').click();
   else if(a==='cm'){MF.clear();VER++;renderV();saveSess()}

@@ -1,8 +1,8 @@
 /* Общий стиль с «Главной»: раскладывает цвета из /common/suite.js (--s-*) по переменным этого сайта.
-   Действует только при классе suite у <html>. «Строгий» — родной вид этого сайта, его цвета здесь не меняются. */
+   Действует только при классе suite у <html>. Без общего файла остаётся прежний вид. */
 html.suite .hbtn[data-a="th"]{display:none}            /* тема теперь в общей шапке */
 html.suite .hd{border-top:0}
-html.suite:not([data-s=strict]){
+html.suite:root[data-s]{
 --bg:var(--s-bg);--pp:var(--s-pp);--ink:var(--s-ink);--mu:var(--s-mu);--bd:var(--s-bd);
 --acc:var(--s-acc);--acc2:var(--s-acc2);--accs:var(--s-soft);--onacc:var(--s-on);--ai:var(--s-acc);--ai2:var(--s-acc2);
 --shu:var(--s-err);--shu2:var(--s-err);--tint:var(--s-errs);--ok:var(--s-ok);--oks:var(--s-oks);--wr:var(--s-wr);--wrs:var(--s-wrs);
@@ -10,11 +10,11 @@ html.suite:not([data-s=strict]){
 --sh:var(--s-sh);--sh2:var(--s-sh2);--g1:none;--g2:0 0 0 3px var(--s-ring);--bgx:var(--s-bgx);
 --pt:var(--s-on);--pc1:var(--s-acc);--pc2:var(--s-mb);--pc3:var(--s-acc2);--pc4:var(--s-md);--pc5:var(--s-ml);
 --r:var(--s-r);--r2:var(--s-r2);--r3:var(--s-r2);--fs:var(--s-f)}
-html.suite:not([data-s=strict]) h1,html.suite:not([data-s=strict]) h2{font-family:var(--s-fh);font-weight:700}
-html.suite:not([data-s=strict]) th{color:var(--s-acc2)}
-html.suite:not([data-s=strict]) .lg{background:var(--s-bgx),var(--s-bg)}
-html.suite:not([data-s=strict]) body{background-repeat:no-repeat}
+html.suite h1,html.suite h2{font-family:var(--s-fh);font-weight:700}
+html.suite th{color:var(--s-acc2)}
+html.suite body,html.suite:root .lg{background:var(--s-page)}
 html.suite[data-s=aurora] .bt.pr,html.suite[data-s=aurora] .logo{background:var(--s-btn);border-color:transparent;color:#fff}
 html.suite[data-s=aurora] .bt.pr:hover:not(:disabled){filter:brightness(1.08)}
 html.suite[data-theme=dark] .cnt{color:var(--s-on)}
 @media(max-width:560px){html.suite .hd-in{flex-wrap:wrap;gap:8px}html.suite .hd-in .hb{flex:1 1 100%;justify-content:flex-start}}  /* телефон: название в одну-две строки, кнопки ниже */
+@media(min-width:761px){html.suite .pagehead{margin-bottom:46px}html.suite .pagehead p{max-width:62ch}}  /* место для картинки стиля */
