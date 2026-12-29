@@ -2,11 +2,14 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Проверка отчётов по питанию</title>
+<script src="/common/suite.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="suite.css?v=3">
 </head><body>
+<suite-bar></suite-bar>
 <div id="lg" class="lg"><form class="lgc" id="lgf"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></div><h2>Вход в систему</h2><p class="mu">Введите email и пароль вашего городка</p>
 <input type="email" id="le" autocomplete="username" placeholder="Email" required><input type="password" id="lp" autocomplete="current-password" placeholder="Пароль" required>
 <button class="bt pr" id="lb" type="submit">Войти</button><div id="lerr" class="er" role="alert"></div></form></div>
@@ -89,7 +92,8 @@
 <div class="card hp-hero"><h2>Справка</h2>
 <p>Приложение проверяет ежедневные отчёты по питанию (Record и Report), сверяет их с проживанием (Breakdown) за месяц и складывает итоги каждого дня в сводную таблицу городка. Здесь описано всё: что делает каждая вкладка, по каким правилам идёт проверка, где хранятся данные и что делать, если что-то пошло не так.</p>
 <div class="hp-nav"><button data-go="h-start">Быстрый старт</button><button data-go="h-map">Карта вкладок</button><button data-go="h-check">Проверка</button><button data-go="h-recon">Сверка</button><button data-go="h-lists">Исключения и списки</button><button data-go="h-ref">Справочник</button><button data-go="h-sum">Сводные</button><button data-go="h-camps">Городки</button><button data-go="h-server">Сервер и данные</button><button data-go="h-files">Форматы файлов</button><button data-go="h-gloss">Словарь</button><button data-go="h-tips">Чек-листы</button><button data-go="h-faq">Вопросы</button><button data-go="h-trouble">Если что-то не так</button></div>
-<div class="hp-new"><b>Что нового.</b> Кнопка «В исключения» появилась у замечаний «Имя записано иначе» и «Компания не совпадает», а не только у кост-кода. Справочник, исключения, не проживающие, пары «считать одинаковыми» и отметки «Устранено» теперь хранятся на сервере, <b>отдельно для каждого городка</b>. В шапке появился индикатор сохранения и плашка с названием городка.</div></div>
+<div class="hp-new"><b>Что нового.</b> Сверху общая строка: «Главная», «Генерация Меню», «Подсчёт заявок на питание» и этот сайт. Там же выбор стиля (Строгий, Море, Аврора) и светлая или тёмная тема, выбор действует на всех сайтах. Файлы на вкладке «Проверка» больше не пропадают при переходе на другой сайт. </div>
+<div class="hp-new"><b>Раньше.</b> Кнопка «В исключения» появилась у замечаний «Имя записано иначе» и «Компания не совпадает», а не только у кост-кода. Справочник, исключения, не проживающие, пары «считать одинаковыми» и отметки «Устранено» теперь хранятся на сервере, <b>отдельно для каждого городка</b>. В шапке появился индикатор сохранения и плашка с названием городка.</div></div>
 
 <div class="hp-sec" id="h-start"><h2>Быстрый старт</h2></div>
 <div class="hp-steps">
@@ -113,7 +117,7 @@
 <div class="hp-card"><span class="hp-tag">эталон</span><h3>Справочник</h3><p>Правильные пары «компания — кост-код» (Calculator). Все файлы сверяются с ним один в один. Есть импорт и выгрузка Excel.</p></div>
 <div class="hp-card"><span class="hp-tag">итоги</span><h3>Сводные Permanent, Kerege, Turan</h3><p>Итоги по дням месяца: Contractors, KAL и их сумма, а внизу итоги файлов Record и Report отдельно. У каждого городка своя вкладка.</p></div>
 <div class="hp-card"><span class="hp-tag">помощь</span><h3>Справка</h3><p>Эта страница. Вверху кнопки перехода по разделам, внизу вопросы и таблица «Если что-то не так».</p></div>
-<div class="hp-card"><span class="hp-tag">шапка</span><h3>Что в шапке</h3><ul><li><b>Городок: …</b> — от него зависят справочник, списки и сводная</li><li><b>Сохранено на сервере</b> — индикатор записи</li><li><b>Тема</b> — светлая или тёмная, <b>Выйти</b> — выход из аккаунта</li></ul></div>
+<div class="hp-card"><span class="hp-tag">шапка</span><h3>Что в шапке</h3><ul><li><b>Городок: …</b> — от него зависят справочник, списки и сводная</li><li><b>Сохранено на сервере</b> — индикатор записи</li><li><b>Выйти</b> — выход из аккаунта</li><li>Стиль и светлая или тёмная тема — в самой верхней строке</li></ul></div>
 </div>
 
 <div class="hp-sec" id="h-check"><h2>Проверка: подробно</h2></div>
@@ -210,7 +214,7 @@
 <tr><td>Не проживающие</td><td>Сервер + копия в браузере</td><td>Да</td><td>Подтянутся с сервера</td></tr>
 <tr><td>Пары «Считать одинаковыми»</td><td>Сервер + копия в браузере</td><td>Да</td><td>Подтянутся с сервера</td></tr>
 <tr><td>Отметки «Устранено»</td><td>Сервер + копия в браузере</td><td>Да</td><td>Подтянутся с сервера</td></tr>
-<tr><td>Загруженные Excel-файлы</td><td>Только в браузере, пока открыта страница</td><td>Нет</td><td>Загрузить заново</td></tr>
+<tr><td>Загруженные Excel-файлы</td><td>Только в браузере, пока открыта эта вкладка браузера. После «Очистить загруженное» и «Выйти» удаляются</td><td>Нет</td><td>Загрузить заново</td></tr>
 <tr><td>Сеанс сверки</td><td>Браузер, для вашего аккаунта</td><td>Нет</td><td>Загрузить файлы заново</td></tr>
 </table></div>
 <h3 class="hp-h3">Как работает сохранение</h3>
@@ -278,7 +282,7 @@
 <details><summary>Как добавить новую компанию или кост-код</summary><p>Кнопка «Добавить в справочник» у замечания или вкладка «Справочник»: вручную или импортом Excel (первый столбец компания, второй кост-код).</p></details>
 <details><summary>Почему справочник на другом компьютере тот же</summary><p>Он хранится на сервере для вашего городка и подтягивается при входе. Копия в браузере нужна только как запас.</p></details>
 <details><summary>Я правил справочник, а индикатор показывает «Не сохранено»</summary><p>Запись на сервер не удалась (нет связи или нет доступа). Изменения не потеряны: они в браузере. Нажмите на индикатор, чтобы повторить. Если не помогает, смотрите таблицу «Если что-то не так».</p></details>
-<details><summary>Как поменять тему</summary><p>В шапке кнопка «Тема» переключает светлое и тёмное оформление. Выбор запоминается.</p></details>
+<details><summary>Как поменять тему</summary><p>В самой верхней строке справа: список стилей (Строгий, Море, Аврора) и кнопка светлой или тёмной темы. Выбор запоминается и действует на всех сайтах.</p></details>
 <details><summary>Как выйти из аккаунта</summary><p>Кнопка «Выйти» в шапке. В сверке есть ещё «Завершить сеанс»: он сохраняет загруженные файлы и выходит.</p></details>
 </div>
 
@@ -301,9 +305,9 @@
 </main>
 <footer class="ft">Проверка отчётов по питанию. Файлы обрабатываются в вашем браузере и никуда не отправляются.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-<script src="export.js?v=2"></script>
+<script src="export.js?v=3"></script>
 <script type="module">
 const V="13.3.0",U=n=>`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`,$=s=>document.querySelector(s),lg=$('#lg'),er=$('#lerr');
 try{

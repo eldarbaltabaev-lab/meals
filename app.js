@@ -26,11 +26,14 @@ window.setAccess=ids=>{const ok=i=>!ids||ids.includes(CAMPS[i].id);
   $('#camp').innerHTML=CAMPS.map((c,i)=>ok(i)?`<option value="${i}">${c.name}</option>`:'').join('');
   if(!ok(CUR))CUR=CAMPS.findIndex((_,i)=>ok(i));
   $('#camp').value=CUR;$('#camp').closest('.bar').classList.toggle('hid',!!ids&&ids.length<2);
-  ACCESSIDS=ids;activate(cid());document.querySelector('[data-t="c"]').click();render()};
+  ACCESSIDS=ids;activate(cid());document.querySelector('[data-t="c"]').click();openHash();render()};
+/* ссылка с «Главной» сразу на нужную вкладку: /meals/#sverka, /meals/#svodnaya (после входа) */
+function openHash(){const q={'#sverka':'[data-t="v"]','#svodnaya':'[data-t^="s"]:not(.hid)'}[location.hash];if(!q||!(window.FB&&FB.user))return;
+  const b=document.querySelector('.tabs '+q);if(b)b.click();history.replaceState(null,'',location.pathname+location.search)}
 window.onFB=(days,dis,sets)=>{SUMS=days||{};SMS={};
   if(sets)adoptSets(sets,dis||[]);
-  if(!(window.FB&&FB.user)){SET={};DIRTY.clear();ref=SEED.map(x=>({...x}));reidx();EXC.length=0;NRES.length=0;ALI=new Set();DIS=new Set();if(MF.size||BD||AUX.length){MF=new Map();BD=null;AUX=[]}VER++;setSync('ok')}
-  render();renderLists();loadSess()};
+  if(!(window.FB&&FB.user)){SET={};DIRTY.clear();ref=SEED.map(x=>({...x}));reidx();EXC.length=0;NRES.length=0;ALI=new Set();DIS=new Set();if(MF.size||BD||AUX.length){MF=new Map();BD=null;AUX=[]}if(FL.R.length||FL.P.length){dropDay();wipeDay()}VER++;setSync('ok')}
+  render();renderLists();loadSess();loadDay()};
 const reidx=()=>{rk=new Set(ref.map(x=>kk(x.o,x.c)));RO=new Map();RC=new Map();
   ref.forEach(x=>{(RO.get(x.o)||RO.set(x.o,[]).get(x.o)).push(x.c);(RC.get(x.c)||RC.set(x.c,[]).get(x.c)).push(x.o)})};
 const saveDis=async()=>{ST().dis=[...DIS];await push('dis');render()};
@@ -153,6 +156,26 @@ function mergeFiles(list){
     dates:[...new Set(list.flatMap(f=>f.dates))].sort(),dfn:list.some(f=>f.dfn),gt,hasGT:list.every(f=>f.hasGT),act:[...act.values()]}
 }
 function rebuildFiles(){FILES.R=mergeFiles(FL.R);FILES.P=mergeFiles(FL.P)}
+/* ---------- файлы вкладки «Проверка» переживают переход на другой сайт и обновление страницы ----------
+   Хранятся в этом браузере (IndexedDB, ключ day:аккаунт:вкладка браузера), на сервер не уходят. Номер вкладки лежит
+   в sessionStorage: закрыли вкладку — файлов больше нет, как и раньше, поэтому вчерашние файлы сами не появятся. */
+const DAYID=(()=>{try{let v=sessionStorage.getItem('day-tab');if(!v){v=Date.now().toString(36)+Math.random().toString(36).slice(2,8);sessionStorage.setItem('day-tab',v)}return v}catch(e){return null}})();
+const DK=()=>`day:${FB.user.uid}:${DAYID}`,dayOn=()=>ready&&DAYID&&window.FB&&FB.user;
+async function saveDay(){if(!dayOn())return;
+  try{if(FL.R.length||FL.P.length)await IDB.set(DK(),{at:Date.now(),R:FL.R,P:FL.P});else await IDB.del(DK())}
+  catch(e){msg('Файлы проверены, но браузер не смог их запомнить: после перехода на другой сайт их нужно будет загрузить снова ('+(e.message||e)+')','wr')}}
+async function loadDay(){if(!dayOn()||FL.R.length||FL.P.length)return;
+  try{const all=await IDB.all(),k=DK(),o=all[k];
+    for(const x in all)if(x.startsWith('day:')&&x!==k&&!(all[x].at>Date.now()-864e5))await IDB.del(x);
+    if(!o||FL.R.length||FL.P.length)return;
+    FL={R:o.R||[],P:o.P||[]};if(!MULTI&&(FL.R.length>1||FL.P.length>1)){FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1)}
+    rebuildFiles();DAYSEL='';render();
+    msg(`Файлы на вкладке «Проверка» восстановлены (загружены ${fmtAt(o.at)}): ${[...FL.R,...FL.P].map(f=>f.name).join(', ')}. Чтобы убрать их, нажмите «Очистить загруженное».`,'ok')
+  }catch(e){msg('Не удалось восстановить файлы на вкладке «Проверка»: '+(e.message||e),'er')}}
+function dropDay(){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL=''}
+/* выход из аккаунта: файлы этой вкладки браузера стираются и из памяти браузера */
+async function wipeDay(){try{for(const x in await IDB.all())if(x.startsWith('day:')&&x.endsWith(':'+DAYID))await IDB.del(x)}
+  catch(e){msg('Не удалось стереть файлы дня из памяти браузера: '+(e.message||e),'er')}}
 function addFile(o){
   if(!MULTI){FL[o.kind]=[o];return}
   const L=FL[o.kind],same=f=>f.name===o.name||(f.dates.length===1&&o.dates.length===1&&f.dates[0]===o.dates[0]),i=L.findIndex(same);
@@ -161,7 +184,7 @@ function addFile(o){
 async function load(files){
   if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
   for(const f of files){try{const o=await parse(f);addFile(o);DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
-  rebuildFiles();msg(er.join(' | '),'er');render()
+  rebuildFiles();msg(er.join(' | '),'er');render();saveDay()
 }
 function syncMode(){
   document.querySelectorAll('[data-a="mode"]').forEach(b=>{const on=(b.dataset.v==='multi')===MULTI;b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false')});
@@ -488,14 +511,14 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   if(a==='pick')$('#fi').click();
   else if(a==='sk'){const b=document.body.classList.toggle('nosky');try{localStorage.setItem('sky',b?'0':'1')}catch(e){}}
   else if(a==='mode'){const m=t.dataset.v==='multi';
-    if(!m&&MULTI&&(FL.R.length>1||FL.P.length>1)){if(!confirm('В режиме «Один день» останется по одному файлу каждого типа (последний загруженный). Продолжить?'))return;FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1);rebuildFiles()}
+    if(!m&&MULTI&&(FL.R.length>1||FL.P.length>1)){if(!confirm('В режиме «Один день» останется по одному файлу каждого типа (последний загруженный). Продолжить?'))return;FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1);rebuildFiles();saveDay()}
     MULTI=m;try{localStorage.setItem('multi',m?'1':'0')}catch(e){}DAYSEL='';render()}
-  else if(a==='rmf'){const L=FL[t.dataset.k];if(L){const i=L.findIndex(f=>f.name===t.dataset.n);if(i>=0)L.splice(i,1);rebuildFiles();DAYSEL='';render()}}
+  else if(a==='rmf'){const L=FL[t.dataset.k];if(L){const i=L.findIndex(f=>f.name===t.dataset.n);if(i>=0)L.splice(i,1);rebuildFiles();DAYSEL='';render();saveDay()}}
   else if(a==='svm'){const DY=window._DY||{},ready=window._RDY||[];if(!ready.length)return;const cp=CAMPS[CUR],ex=ready.filter(d=>(SUMS[cp.id]||{})[d]);
     if(ex.length&&!confirm(`В сводной ${cp.name} уже есть данные за ${ex.length} дн. (${ex.map(d=>d.slice(8)).join(', ')}). Перезаписать?`))return;
     const pack={};ready.forEach(d=>{pack[d]=DY[d]});
     DB.save(CUR,pack).then(r=>{SUMS[cp.id]=r;msg(`Сохранено в сводную ${cp.name}: ${ready.length} дн.`,'ok');render()}).catch(e=>msg('Не сохранилось: '+(e.message||e),'er'))}
-  else if(a==='cf'){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL='';msg('');render()}
+  else if(a==='cf'){dropDay();msg('');render();saveDay()}
   else if(a==='add'){const o=$('#no').value.trim(),c=$('#nc').value.trim();if(!o)return msg('Введите название компании','wr');
     if(rk.has(kk(o,c)))return msg('Такая пара уже есть в справочнике','wr');ref.push({o,c});saveRef();$('#no').value=$('#nc').value='';msg('Добавлено в справочник','ok')}
   else if(a==='addu'){const g=window._G[t.dataset.k];if(g&&!rk.has(kk(g.o,g.c))){ref.push({o:g.o,c:g.c});saveRef()}}
