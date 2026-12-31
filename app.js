@@ -102,14 +102,18 @@ function diag(o,c){
 
 /* ---------- разбор Excel ---------- */
 const p2=n=>String(n).padStart(2,'0');
+/* несуществующая дата (12/29/2026, 31.02.2026) — это null, а не «29-й месяц» */
+const ymd=(y,m,d)=>+m>=1&&+m<=12&&+d>=1&&+d<=new Date(y,m,0).getDate()?`${y}-${p2(m)}-${p2(d)}`:null;
 const iso=v=>{if(v instanceof Date){const x=new Date(v.getTime()+432e5);return`${x.getFullYear()}-${p2(x.getMonth()+1)}-${p2(x.getDate())}`}
   if(typeof v==='number'&&v>30000&&v<80000){const x=new Date(Math.round((v-25569)*864e5));return`${x.getUTCFullYear()}-${p2(x.getUTCMonth()+1)}-${p2(x.getUTCDate())}`}
-  const s=String(v||''),a=s.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);if(a)return`${a[1]}-${p2(a[2])}-${p2(a[3])}`;
-  const m=s.match(/(\d{1,2})[-./](\d{1,2})[-./](\d{4})/);return m?`${m[3]}-${p2(m[2])}-${p2(m[1])}`:null};
+  const s=String(v||''),a=s.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);if(a)return ymd(a[1],a[2],a[3]);
+  const m=s.match(/(\d{1,2})[-./](\d{1,2})[-./](\d{4})/);return m?ymd(m[3],m[2],m[1]):null};
 /* столбец стейка: STEAK, STAKE, STEK, STEYK, STEACK, стейк, стэйк, стек; кириллические буквы внутри латинского слова (STEАК) тоже понимаем */
 const LAT={'а':'a','е':'e','к':'k','т':'t'},isSteak=c=>/ст[еэ]й?к/.test(c)||/st[ea]+[iy]?c?k/.test(c.replace(/[аект]/g,x=>LAT[x]));
-async function parse(f){
-  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),sh=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),A=sh(wb.SheetNames[0]);
+/* full — вкладка «Проверка»: ещё смотрим скрытые строки и непрочитанные листы.
+   bad — всё, что сайт не смог прочитать или прочитал не так, как видно в Excel: {lv,row,nm,o,why,fix,v}. lv 'er' мешает сохранить день, 'wr' — подсказка */
+async function parse(f,full){
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true,cellStyles:!!full}),sh=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),A=sh(wb.SheetNames[0]);
   const h=A.findIndex(r=>r.some(c=>/cost ?code/i.test(c||'')));if(h<0)throw new Error('не найден заголовок таблицы (Cost Code)');
   const H=A[h].map(c=>String(c||'').toLowerCase()),rep=H.some(c=>/full name/.test(c)),ix=re=>H.findIndex(c=>re.test(c));
   const io=ix(/organization/),ic=ix(/cost ?code/),id=(i=>i>=0?i:ix(/date|дата/))(ix(/^(date|дата)/)),inm=Math.max(0,ix(/person name|full name/));
@@ -117,33 +121,59 @@ async function parse(f){
   /* столбцов стейка может быть несколько: складываем все. UNK — столбцы, которые сайт не знает (для подсказки в замечании) */
   const SX=H.map((c,i)=>isSteak(c)?i:-1).filter(i=>i>=0),USED=new Set([io,ic,id,inm,...SX,...Object.values(X)]),UNK=H.map((c,i)=>i).filter(i=>!USED.has(i)),lost={};
   const cols=k=>k==='s'?SX:X[k]<0?[]:[X[k]],num=(r,k)=>cols(k).reduce((a,i)=>a+(Number(r[i])||0),0),g=(r,k)=>k==='n'||!rep?num(r,k):cols(k).reduce((a,i)=>a+(r[i]!=null&&r[i]!==''?1:0),0);
-  const zr=()=>({b:0,t:0,l:0,d:0,nl:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null;
-  for(const r of A.slice(h+1)){const o=r[io],nmv=String(r[inm]??'').trim(),os=o==null?'':String(o).trim(),hasD=r[id]!=null&&String(r[id]).trim()!=='';
-    if(!os&&!nmv)continue;
+  const zr=()=>({b:0,t:0,l:0,d:0,nl:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null,GR=0;
+  const ws=wb.Sheets[wb.SheetNames[0]],r0=XLSX.utils.decode_range(ws['!ref']||'A1').s.r+1,bad=[],undef=[],PR={},CR={},hid=[],
+    eats=v=>COLS.filter(([k])=>k!=='n'&&v[k]>0).map(([k,n])=>v[k]>1?`${n} ${v[k]}`:n).join(', '),
+    flag=(lv,row,nm,o,why,fix,v)=>bad.push({lv,row,nm,o,why,fix:fix||'',v:v?eats(v):''}),
+    cname=i=>`«${String(A[h][i]||'').trim()||XLSX.utils.encode_col(i)}»`,isHid=i=>!!(full&&ws['!rows']&&ws['!rows'][i+r0-1]&&ws['!rows'][i+r0-1].hidden);
+  for(let i=h+1;i<A.length;i++){const r=A[i],row=i+r0,o=r[io],nmv=String(r[inm]??'').trim(),os=o==null?'':String(o).trim(),hasD=r[id]!=null&&String(r[id]).trim()!=='';
+    if(!os&&!nmv){const v=zr();COLS.forEach(([k])=>v[k]=g(r,k));if(F.some(k=>v[k]>0))flag('wr',row,'','','В строке есть приёмы, но нет ни имени, ни компании: сайт её пропустил','Впишите имя и компанию или удалите строку',v);continue}
     if(!os&&!hasD){/* итоги месячного формата: компания в столбце имени, организация пустая, даты нет */
-      if(/^(grand )?total$/i.test(nmv)){GT=zr();COLS.forEach(([k])=>GT[k]=num(r,k))}else{const T=CT[nmv]||(CT[nmv]=zr());COLS.forEach(([k])=>T[k]+=num(r,k))}
+      if(/^(grand )?total$/i.test(nmv)){GT=zr();GR=row;COLS.forEach(([k])=>GT[k]=num(r,k))}else undef.push({row,nm:nmv,r})
       continue}
-    if(/^grand total$/i.test(os)){GT=zr();COLS.forEach(([k])=>GT[k]=num(r,k));continue}
-    if(/^total$/i.test(os)){const n=String(r[inm]??'').trim(),T=CT[n]||(CT[n]=zr());COLS.forEach(([k])=>T[k]+=num(r,k));continue}
+    if(/^grand total$/i.test(os)){GT=zr();GR=row;COLS.forEach(([k])=>GT[k]=num(r,k));continue}
+    if(/^total$/i.test(os)){const n=String(r[inm]??'').trim(),T=CT[n]||(CT[n]=zr());CR[n]=row;COLS.forEach(([k])=>T[k]+=num(r,k));continue}
     const v={};COLS.forEach(([k])=>v[k]=g(r,k));const nm=String(r[inm]??'').trim(),d=iso(r[id]);if(d)dates.add(d);
-    persons.push({nm,k:pkey(nm),o:String(o??''),c:String(r[ic]??''),...v,dt:d||''});
+    persons.push({nm,k:pkey(nm),o:String(o??''),c:String(r[ic]??''),...v,dt:d||'',r:row,rd:d?'':String(r[id]??'').trim()});
+    const pr=PR[os]||(PR[os]=[row,row]);pr[1]=row;if(isHid(i))hid.push(row);
+    if(!nm)flag('wr',row,'',os,'Не указано имя','Впишите имя: без него человека не с чем сравнить');
+    /* ячейка приёма, которую сайт читает не так, как она выглядит */
+    COLS.forEach(([k])=>cols(k).forEach(j=>{const x=r[j],t=String(x??'').trim();if(!t||x instanceof Date)return;
+      if(k==='n'||!rep){if(isNaN(Number(x))&&!/^[-–—]+$/.test(t))flag('wr',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: сайт это не посчитал`,'Нужно число')}
+      else if(x===0||!/\d/.test(t))flag('wr',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: сайт посчитал это как приём`,'Если приёма не было, очистите ячейку')}));
     const Po=P[os]||(P[os]=zr());COLS.forEach(([k])=>Po[k]+=v[k]);
     const cnt=F.reduce((a,k)=>a+v[k],0);if(X.n>=0&&v.n!==cnt){
       const u=v.n>cnt?UNK.filter(i=>{const q=Number(r[i]);return q>0&&q<=v.n-cnt}).map(i=>String(A[h][i]||'').trim()||'без названия, '+XLSX.utils.encode_col(i)):[];u.forEach(n=>lost[n]=(lost[n]||0)+1);
-      bp.push(`${nm} («${os}»): Nb Meals ${v.n}, по колонкам ${cnt}${u.length?`. Не распознан столбец: ${u.map(n=>`«${n}»`).join(', ')}`:''}`)}}
-  let dfn=false;if(!dates.size){const fd=iso(f.name);if(fd){dates.add(fd);persons.forEach(p=>p.dt=fd);dfn=true}}
-  const iss=[],act=COLS.filter(([k])=>X[k]>=0),cmp=(lab,a,b,la,lb)=>{const d=act.filter(([k])=>a[k]!==b[k]);if(d.length)iss.push(`${lab}: `+d.map(([k,n])=>`${n} — ${la} ${a[k]}, ${lb} ${b[k]}`).join('; '))};
+      bp.push(`Строка ${row}, ${nm} («${os}»): Nb Meals ${v.n}, по колонкам ${cnt}${u.length?`. Не распознан столбец: ${u.map(n=>`«${n}»`).join(', ')}`:''}`)}}
+  /* строка без компании и даты: в месячном файле так записан итог компании, но так же выглядит и человек, у которого забыли вписать и то и другое */
+  undef.forEach(({row,nm,r})=>{if(P[nm]||Object.keys(P).some(x=>loose(x)===loose(nm))){const T=CT[nm]||(CT[nm]=zr());CR[nm]=row;COLS.forEach(([k])=>T[k]+=num(r,k));return}
+    const v=zr();COLS.forEach(([k])=>v[k]=g(r,k));if(F.some(k=>v[k]>0))flag('er',row,nm,'','Не указаны ни компания, ни дата: сайт не посчитал эту строку','Впишите компанию, кост-код и дату',v)});
+  let dfn=false,odd=false;if(!dates.size){const fd=iso(f.name),ex=persons.find(p=>p.rd);if(ex)flag('wr',ex.r,'','',`Даты в столбце ${cname(id)} не читаются (например, «${ex.rd}»)${fd?': дата взята из имени файла':''}`,'Нужен вид 29.12.2026');if(fd){dates.add(fd);persons.forEach(p=>p.dt=fd);dfn=true}}
+  else{
+    const cd={};persons.forEach(p=>{if(p.dt)cd[p.dt]=(cd[p.dt]||0)+1});const[top,tn]=Object.entries(cd).sort((a,b)=>b[1]-a[1])[0],oth=Object.values(cd).reduce((a,b)=>a+b,0)-tn;
+    /* дневной файл, где у нескольких человек чужая дата (опечатка): месячный файл сюда не попадает */
+    odd=oth>0&&oth<=Math.max(5,persons.length*.03)&&tn/(tn+oth)>=.8;
+    persons.forEach(p=>{const ate=F.some(k=>p[k]>0);
+      if(!p.dt)flag(ate?'er':'wr',p.r,p.nm,p.o,p.rd?`Дата «${p.rd}» не читается`:'Не указана дата',dates.size===1||odd?`Впишите ${dmy(top)}, как у остальных`:'Впишите дату, например '+dmy(top),p);
+      else if(odd&&p.dt!==top)flag('er',p.r,p.nm,p.o,`Дата ${dmy(p.dt)}, а у остальных ${dmy(top)}`,'Исправьте дату или уберите строку из этого файла',p)})}
+  const iss=[],act=COLS.filter(([k])=>X[k]>=0),cmp=(lab,a,b,la,lb)=>{const d=act.filter(([k])=>a[k]!==b[k]);if(d.length)iss.push(`${lab}: `+d.map(([k,n])=>`${n} — ${la} ${a[k]}, ${lb} ${b[k]} (${b[k]<a[k]?'меньше':'больше'} на ${Math.abs(a[k]-b[k])})`).join('; '))},
+    cn=n=>`«${n||'компания не указана'}»${PR[n]?PR[n][0]===PR[n][1]?`, человек в строке ${PR[n][0]}`:`, люди в строках ${PR[n][0]}–${PR[n][1]}`:''}${CR[n]?`, Total в строке ${CR[n]}`:''}`;
   const sm=O=>Object.values(O).reduce((a,x)=>{COLS.forEach(([k])=>a[k]+=x[k]);return a},zr());
   if(!Object.keys(CT).length)iss.push('В файле нет строк Total по компаниям');
-  else[...new Set([...Object.keys(P),...Object.keys(CT)])].forEach(n=>{if(!CT[n])iss.push(`«${n}»: нет строки Total`);else cmp(`«${n}»`,CT[n],P[n]||zr(),'Total','люди')});
+  else[...new Set([...Object.keys(P),...Object.keys(CT)])].forEach(n=>{if(!CT[n])iss.push(`${cn(n)}: нет строки Total`);else cmp(cn(n),CT[n],P[n]||zr(),'в Total','по людям')});
   const SP=sm(P),SC=sm(CT);
-  if(GT){cmp('Σ Total компаний ≠ Grand Total',SC,GT,'Σ Total','Grand Total');cmp('Σ людей ≠ Grand Total',SP,GT,'Σ людей','Grand Total')}else iss.push('В файле нет строки Grand Total');
+  if(GT){cmp(`Grand Total в строке ${GR} и Total компаний`,GT,SC,'в Grand Total','сумма Total');cmp(`Grand Total в строке ${GR} и люди`,GT,SP,'в Grand Total','по людям')}else iss.push('В файле нет строки Grand Total');
   Object.entries(lost).forEach(([n,c])=>iss.push(`Столбец «${n}» сайт не знает, приёмы из него не посчитаны (людей: ${c})`));
   if(bp.length){iss.push(`Nb Meals не равен числу приёмов у людей (${bp.length}):`);bp.slice(0,15).forEach(x=>iss.push('→ '+x));if(bp.length>15)iss.push(`→ … и ещё ${bp.length-15}`)}
   const tk=[],ts=rep&&wb.SheetNames.find(n=>/take ?away/i.test(n));
-  if(ts)for(const r of sh(ts)){const n=String(r[0]??'').trim();if(n&&!/name|имя/i.test(n))tk.push({nm:n,o:String(r[1]??''),d:dates.size===1?[...dates][0]:''})}
+  /* первым столбцом бывает номер строки: тогда имя во втором, компания в третьем */
+  if(ts)for(const r of sh(ts)){if(r.slice(0,3).some(x=>/name|имя|фио/i.test(String(x??''))))continue;const q=/^\d*$/.test(String(r[0]??'').trim())&&/\D/.test(String(r[1]??'').trim())?1:0,n=String(r[q]??'').trim();if(n)tk.push({nm:n,o:String(r[q+1]??''),d:dates.size===1?[...dates][0]:''})}
+  /* чего не видно в Excel или на сайте: скрытые строки с людьми и листы, которые сайт не читает */
+  const inf=[];if(hid.length)inf.push(`Скрытых строк с людьми: ${hid.length} (${hid.slice(0,12).join(', ')}${hid.length>12?' …':''}). В Excel их не видно, но сайт их посчитал.`);
+  if(full){const no=wb.SheetNames.slice(1).filter(n=>n!==ts).map(n=>[n,sh(n).filter(r=>r.some(x=>x!=null&&String(x).trim()!=='')).length]).filter(x=>x[1]);if(no.length)inf.push(`Сайт не читает листы: ${no.map(([n,c])=>`«${n}» (строк: ${c})`).join(', ')}.`)}
+  bad.sort((a,b)=>a.row-b.row);
   const tb=`<div class="sc"><table><tr><th></th>${act.map(([,n])=>`<th class="n">${n}</th>`).join('')}</tr>${[['Σ людей',SP],['Σ Total компаний',SC],['Grand Total в файле',GT]].filter(x=>x[1]).map(([l,O])=>`<tr><td>${l}</td>${act.map(([k])=>`<td class="n ${GT&&O[k]!==GT[k]?'er':''}">${O[k]}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  return{kind:rep?'P':'R',name:f.name,persons,tk,iss,tb,dates:[...dates].sort(),dfn,gt:GT||SP,hasGT:!!GT,act}
+  return{kind:rep?'P':'R',name:f.name,persons,tk,iss,tb,dates:[...dates].sort(),dfn,odd,bad,inf,at:Date.now(),mt:f.lastModified||0,gt:GT||SP,hasGT:!!GT,act}
 }
 /* ---------- накопление файлов (режим «Несколько дней») ---------- */
 function mergeFiles(list){
@@ -151,7 +181,7 @@ function mergeFiles(list){
   const gt={},act=new Map();
   list.forEach(f=>{Object.keys(f.gt||{}).forEach(x=>{gt[x]=(gt[x]||0)+(f.gt[x]||0)});(f.act||[]).forEach(a=>act.set(a[0],a))});
   return{kind:list[0].kind,name:`${list.length} файлов`,names:list.map(f=>f.name),files:list,persons:list.flatMap(f=>f.persons),tk:list.flatMap(f=>f.tk||[]),
-    iss:list.flatMap(f=>f.iss.map(x=>`[${f.name}] ${x}`)),
+    iss:list.flatMap(f=>f.iss.map(x=>`[${f.name}] ${x}`)),bad:list.flatMap(f=>(f.bad||[]).map(x=>({...x,f:f.name}))),inf:list.flatMap(f=>(f.inf||[]).map(x=>`[${f.name}] ${x}`)),
     tb:list.map(f=>(f.iss.length||f.tb)?`<div class="df"><b>${esc(f.name)}</b></div>${f.tb}`:'').join(''),
     dates:[...new Set(list.flatMap(f=>f.dates))].sort(),dfn:list.some(f=>f.dfn),gt,hasGT:list.every(f=>f.hasGT),act:[...act.values()]}
 }
@@ -170,7 +200,7 @@ async function loadDay(){if(!dayOn()||FL.R.length||FL.P.length)return;
     if(!o||FL.R.length||FL.P.length)return;
     FL={R:o.R||[],P:o.P||[]};if(!MULTI&&(FL.R.length>1||FL.P.length>1)){FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1)}
     rebuildFiles();DAYSEL='';render();
-    msg(`Файлы на вкладке «Проверка» восстановлены (загружены ${fmtAt(o.at)}): ${[...FL.R,...FL.P].map(f=>f.name).join(', ')}. Чтобы убрать их, нажмите «Очистить загруженное».`,'ok')
+    msg(`Файлы на вкладке «Проверка» восстановлены (загружены ${fmtAt(o.at)}): ${[...FL.R,...FL.P].map(f=>f.name).join(', ')}. Если с тех пор вы исправили файл в Excel, загрузите его снова.`,'ok')
   }catch(e){msg('Не удалось восстановить файлы на вкладке «Проверка»: '+(e.message||e),'er')}}
 /* эффект стиля после удачного действия (штамп, чайки или звёзды) приходит из /common/fx.js; без него ничего не происходит */
 const cheer=t=>{try{window.SUITE&&SUITE.cheer&&SUITE.cheer(t)}catch(e){}};
@@ -185,9 +215,15 @@ function addFile(o){
 }
 async function load(files){
   if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
-  for(const f of files){try{const o=await parse(f);addFile(o);DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
+  for(const f of files){try{const o=await parse(f,true);addFile(o);SRC.set(o,f);DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
   rebuildFiles();msg(er.join(' | '),'er');render();saveDay();if(!er.length&&$('#res .tile')&&!$('#res .tile.er'))cheer('Без замечаний')
 }
+/* файл исправили в Excel уже после загрузки: браузер отказывается читать прежнюю копию, по этому отказу и узнаём */
+const SRC=new Map();
+async function staleCheck(){if(document.hidden)return;let ch=false;
+  for(const[o,f]of SRC){if(!FL[o.kind].includes(o)){SRC.delete(o);continue}if(o.old)continue;try{await f.slice(0,1).arrayBuffer()}catch(e){if(e.name==='NotReadableError'){o.old=true;ch=true}}}
+  if(ch)render()}
+addEventListener('focus',staleCheck);document.addEventListener('visibilitychange',staleCheck);
 function syncMode(){
   document.querySelectorAll('[data-a="mode"]').forEach(b=>{const on=(b.dataset.v==='multi')===MULTI;b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false')});
   const h=$('#modehint');if(h)h.textContent=MULTI?'Файлы накапливаются: загрузите сразу Record и Report за несколько дней. Сайт проверит каждый день отдельно и сохранит все дни без замечаний одной кнопкой.':'Новый файл того же типа заменяет прежний. Подходит для ежедневной работы с одним днём.'}
@@ -212,7 +248,12 @@ function render(){
   CAMPS.forEach((_,i)=>renderSum(i));renderImp();renderV();renderLists();
   if(!fs.length){$('#res').innerHTML='';SIG='';return}
   const shown=MULTI?[...FL.R,...FL.P]:fs;
-  let h=`<div class="files">${shown.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${fdates(x)}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span>${MULTI?`<button class="chipx" data-a="rmf" data-k="${x.kind}" data-n="${esc(x.name)}" title="Убрать файл из проверки" aria-label="Убрать файл">✕</button>`:''}</div>`).join('')}</div>`;
+  let h=`<div class="files">${shown.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${fdates(x)}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span>${x.at&&!MULTI?`<span class="fm">${x.mt?`сохранён ${fmtAt(x.mt)}, `:''}загружен ${fmtAt(x.at)}</span>`:''}${MULTI?`<button class="chipx" data-a="rmf" data-k="${x.kind}" data-n="${esc(x.name)}" title="Убрать файл из проверки" aria-label="Убрать файл">✕</button>`:''}</div>`).join('')}</div>`;
+  const old=shown.filter(x=>x.old);if(old.length)h+=`<div class="note wr"><b>Файл изменился после загрузки:</b> ${old.map(x=>esc(x.name)).join(', ')}. На сайте прежняя версия. Загрузите его снова.</div>`;
+  /* строки, которые сайт не смог посчитать: сразу под файлами, до плиток */
+  const nof=x=>`${LBL[x.k]}${MULTI&&x.f?` «${x.f}»`:''}, строка ${x.row}`,rowT=x=>`<b>${esc(nof(x))}</b>${x.nm?`: ${esc(x.nm)}`:''}${x.o?` (${esc(x.o)})`:''}. ${esc(x.why)}${x.v?`, не вошло в день: ${esc(x.v)}`:''}. ${esc(x.fix)}.`,
+    RB=fs.flatMap(x=>(x.bad||[]).map(y=>({...y,k:x.kind}))),RE=RB.filter(x=>x.lv==='er');
+  if(RE.length)h+=`<div class="note er" id="rowerr"><b>Строк с ошибкой: ${RE.length}</b><ul class="rl">${RE.slice(0,6).map(x=>`<li>${rowT(x)}</li>`).join('')}</ul>${RE.length>6?`<button class="bt sm" data-go="ck4">Показать все</button>`:''}</div>`;
   if(MULTI){const dupD=L=>{const c={};L.forEach(f=>f.dates.forEach(d=>{c[d]=(c[d]||0)+1}));return Object.keys(c).filter(d=>c[d]>1).sort()};
     [['R',FL.R],['P',FL.P]].forEach(([k,L])=>{const d=dupD(L);if(d.length)h+=`<div class="note wr">В нескольких файлах ${LBL[k]} повторяются даты: ${d.map(dmy).join(', ')}. Эти дни будут посчитаны дважды. Уберите лишний файл кнопкой ✕.</div>`});
     h+=`<div class="note">Режим «Несколько дней»: загружено Record ${FL.R.length}, Report ${FL.P.length}. Дней в файлах: ${[...new Set(fs.flatMap(x=>x.dates))].length}.</div>`}
@@ -247,9 +288,11 @@ function render(){
     (dp.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>В Record (компания · кост-код)</th><th>В Report (компания · кост-код)</th><th>Завтрак</th><th>Take away</th><th>Обед</th><th>Ужин</th><th></th></tr>${dp.map(([k,m])=>`<tr><td>${esc(m.nm)}</td><td>${m.dt?dmy(m.dt):'—'}</td><td>${where('R',m.pk+'@'+m.dt,m.dt)}</td><td>${where('P',m.pk+'@'+m.dt,m.dt)}</td>${['b','t','l','d'].map(k=>cell(m,k)).join('')}<td><button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(k,m))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button></td></tr>`).join('')}</table></div>`:'')+(hid?`<div class="note">Скрыто как «разные люди»: <b>${hid}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Больше одного приёма']);
   const strip=ALLD.length>1?`<div class="note dnote">Замечания по дням (кост-коды, takeaway, больше одного приёма). Нажмите на день, чтобы смотреть только его.</div><div class="dchips dsel"><button class="dchip ${Object.keys(dayN).length?'er':'ok'} ${DAYSEL?'':'on'}" data-day=""><b>Все</b><i>${Object.values(dayN).reduce((a,b)=>a+b,0)||'✓'}</i></button>${ALLD.map(d=>`<button class="dchip ${dayN[d]?'er':'ok'} ${DAYSEL===d?'on':''}" data-day="${d}" title="${dmy(d)}"><b>${+d.slice(8)}</b><i>${dayN[d]||'✓'}</i></button>`).join('')}</div>`:'';
   /* 4. итоги внутри файлов */
-  const ni=fs.reduce((a,x)=>a+x.iss.length,0);
-  cards.push(['ck4',ni?'er':'ok','Итоги внутри файлов','Люди = Total компаний = Grand Total',ni,'расх.',
-    fs.map(x=>`<div class="sub">${tag(x.kind)} ${x.iss.length?`<span class="er">расхождений: ${x.iss.length}</span><div class="why">${x.iss.map(esc).join('<br>')}</div>${x.tb}`:'<span class="ok">всё сходится</span>'}</div>`).join(''),'Итоги файлов']);
+  const ni=fs.reduce((a,x)=>a+x.iss.length,0)+RE.length,
+    rowsT=L=>`<div class="sc"><table><tr>${MULTI?'<th>Файл</th>':''}<th class="n">Строка</th><th>Человек</th><th>Компания</th><th>Что не так</th><th>Приёмы</th><th>Что сделать</th></tr>${L.slice(0,200).map(y=>`<tr>${MULTI?`<td>${esc(y.f||'')}</td>`:''}<td class="n"><b>${y.row}</b></td><td>${esc(y.nm)||'—'}</td><td>${esc(y.o)||'—'}</td><td>${esc(y.why)}</td><td>${esc(y.v)}</td><td>${esc(y.fix)}</td></tr>`).join('')}</table></div>${L.length>200?`<div class="note">… и ещё ${L.length-200}</div>`:''}`;
+  cards.push(['ck4',ni?'er':'ok','Строки и итоги внутри файлов','Каждая строка прочитана, люди = Total компаний = Grand Total',ni,'замеч.',
+    fs.map(x=>{const e=(x.bad||[]).filter(y=>y.lv==='er'),w=(x.bad||[]).filter(y=>y.lv!=='er'),inf=x.inf||[];
+      return`<div class="sub">${tag(x.kind)} ${e.length||x.iss.length?`<span class="er">${[e.length?'строк с ошибкой: '+e.length:'',x.iss.length?'расхождений: '+x.iss.length:''].filter(Boolean).join(', ')}</span>${e.length?rowsT(e):''}${x.iss.length?`<div class="why">${x.iss.map(esc).join('<br>')}</div>${x.tb}`:''}`:'<span class="ok">всё сходится</span>'}${w.length?`<p class="mu"><b>Обратите внимание, строк: ${w.length}.</b> Сохранить день это не мешает.</p>${rowsT(w)}`:''}${inf.length?`<p class="mu">${inf.map(esc).join('<br>')}</p>`:''}</div>`}).join(''),'Строки и итоги файлов']);
   const tl=cards.map((c,i)=>`<button class="tile ${c[1]}" data-go="${c[0]}" style="--d:${i*170}ms"><span class="seal">${SEALS[c[1]]}</span><span class="tt">${c[7]}</span><span class="tn">${c[1]==='ok'?'без замечаний':c[4]+' '+c[5]}</span></button>`).join('');
   /* посуточные итоги по блокам KAL / Contractors */
   const DY={},zb=()=>({b:0,t:0,l:0,d:0,nl:0,p:0}),bl=(dt,o)=>{const D=DY[dt]||(DY[dt]={kal:zb(),con:zb()});return KAL(o)?D.kal:D.con};
@@ -261,23 +304,41 @@ function render(){
   {const ks=Object.keys(DY),pk=g=>({b:g.b,t:g.t||0,l:g.l,d:g.d+(g.s||0),nl:g.nl||0,p:g.p||0});if(ks.length===1){DY[ks[0]].rec=R?pk(R.gt):null;DY[ks[0]].rep=P?pk(P.gt):null}
    else ks.forEach(d=>{const sk=x=>{if(!x||!x.persons.some(p=>p.dt===d))return null;const o={b:0,t:0,l:0,d:0,nl:0,p:0};x.persons.forEach(p=>{if(p.dt!==d)return;o.b+=p.b;o.l+=p.l;o.d+=(p.d||0)+(p.s||0);o.nl+=p.nl||0;o.p+=p.p||0;o.t+=p.t||0});return o};DY[d].rec=sk(R);DY[d].rep=sk(P)})}
   const OKS=Object.keys(DY),ER=gl.length+cf.length+dp.length+ni,CH=[['b','завтрак'],['t','takeaway'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed']],ds=k=>OKS.reduce((a,x)=>a+DY[x].kal[k]+DY[x].con[k],0),gs=k=>[R,P].reduce((a,x)=>a+(x?x.gt[k]+(k==='d'?x.gt.s||0:0):0),0),BD=CH.filter(([k])=>ds(k)!==gs(k)),
-  why=!R&&!P?'Загрузите Record или Report':(!MULTI&&OKS.length!==1)?'В файлах должна быть ровно одна дата (сейчас: '+OKS.length+')':(!MULTI&&R&&P&&R.dates.join()!==P.dates.join())?'Даты Record и Report разные':CAMPS[CUR].id!=='turan'&&ds('nl')>0?'В файлах есть ночной обед: он ведётся только в сводной Turan (выберите городок Turan)':BD.length?'Итоги по блокам не сходятся с Grand Total: '+BD.map(([k,n])=>`${n} ${ds(k)} вместо ${gs(k)}`).join(', '):ER?`Сначала исправь замечания: ${ER}`:'';
+  /* почему день нельзя сохранить: все причины сразу, у каждой место на странице */
+  WL=[],wl=(t,go)=>WL.push({t,go}),diff=(n,p,gt)=>`${n}: по людям ${p}, в Grand Total ${gt} (${p<gt?'меньше':'больше'} на ${Math.abs(p-gt)})`,
+  byD=x=>x.dates.length>4?`${x.dates.length} дн.`:x.dates.map(d=>{const L=x.persons.filter(p=>p.dt===d);return`${dmy(d)} — ${L.length} чел.${L.length<=3&&L[0].r?` (${L.length>1?'строки':'строка'} ${L.map(p=>p.r).join(', ')})`:''}`}).join(', ');
+  if(!R&&!P)wl('Загрузите Record или Report');
+  else if(!MULTI&&!OKS.length)wl('В файлах нет ни одной даты: заполните столбец Date или добавьте дату в имя файла');
+  else if(!MULTI&&R&&P&&R.dates.length===1&&P.dates.length===1&&R.dates[0]!==P.dates[0])wl(`Файлы за разные дни: Record за ${dmy(R.dates[0])}, Report за ${dmy(P.dates[0])}`);
+  else if(!MULTI&&OKS.length>1)wl(`Нужен один день, а в файлах несколько. ${fs.map(x=>`${LBL[x.kind]}: ${byD(x)}`).join('; ')}${fs.some(x=>x.dates.length>1&&!x.odd)?'. Несколько дней сохраняются в режиме «Несколько дней»':''}`);
+  RE.slice(0,5).forEach(x=>wl(rowT(x),'ck4'));if(RE.length>5)wl(`Ещё строк с ошибкой: ${RE.length-5}`,'ck4');
+  if(!MULTI&&CAMPS[CUR].id!=='turan'&&ds('nl')>0)wl('В файлах есть ночной обед: он ведётся только в сводной Turan (выберите городок Turan)');
+  {/* расхождение компании уже объясняет расхождение Grand Total: второй раз его не пишем */
+    const IS=fs.flatMap(x=>{const c=x.iss.filter(t=>!/^(\[.*?\] )?Grand Total/.test(t));return(c.length?c:x.iss).map(t=>LBL[x.kind]+'. '+t)});IS.slice(0,4).forEach(t=>wl(esc(t),'ck4'));if(IS.length>4)wl(`Ещё расхождений в итогах файлов: ${IS.length-4}`,'ck4');
+    if(BD.length&&!IS.length&&!RE.length)wl('Итоги не сходятся. '+BD.map(([k,n])=>diff(n,ds(k),gs(k))).join('; '),'ck4')}
+  if(gl.length)wl(`Кост-коды и компании не из справочника: ${np} чел.`,'ck1');if(cf.length)wl(`Takeaway и завтрак у одного человека: ${cf.length}`,'ck2');if(dp.length)wl(`Больше одного приёма: ${dp.length} чел.`,'ck3');
+  const why=WL.length||(!MULTI&&(ER||BD.length))?'Пока нельзя сохранить'+(WL.length>1?`, причин: ${WL.length}`:''):'';
   /* режим «Несколько дней»: какие дни можно сохранить */
   const RDY=[],SKIP=[],totalsCheck=d=>{const bad=[];for(const[k,n]of CH){let exp=0,can=true;for(const kind of['R','P']){for(const f of FL[kind].filter(f=>f.dates.includes(d))){if(f.dates.length>1||!f.hasGT){can=false;break}exp+=(f.gt[k]||0)+(k==='d'?f.gt.s||0:0)}if(!can)break}
-      if(!can)return'';const got=DY[d].kal[k]+DY[d].con[k];if(got!==exp)bad.push(`${n} ${got} вместо ${exp}`)}return bad.join(', ')};
-  if(MULTI)OKS.forEach(d=>{const bad=[];if(dayN[d])bad.push(`замечаний: ${dayN[d]}`);const tc=totalsCheck(d);if(tc)bad.push('итоги не сходятся с Grand Total ('+tc+')');
+      if(!can)return'';const got=DY[d].kal[k]+DY[d].con[k];if(got!==exp)bad.push(diff(n,got,exp))}return bad.join(', ')};
+  /* дневной файл со строкой без даты или с чужой датой: его дни не сохраняем, иначе приём потеряется или уйдёт в чужой день */
+  const rowsBad=d=>['R','P'].flatMap(k=>FL[k].filter(f=>(f.dates.length===1||f.odd)&&f.dates.includes(d)).flatMap(f=>(f.bad||[]).filter(y=>y.lv==='er').map(y=>`${LBL[k]} «${f.name}», строка ${y.row}${y.nm?': '+y.nm:''}, ${y.why}`)));
+  if(MULTI)OKS.forEach(d=>{const bad=rowsBad(d);if(dayN[d])bad.push(`замечаний: ${dayN[d]}`);const tc=totalsCheck(d);if(tc)bad.push(tc);
     if(CAMPS[CUR].id!=='turan'&&(DY[d].kal.nl+DY[d].con.nl)>0)bad.push('ночной обед ведётся только в Turan');if(bad.length)SKIP.push({d,why:bad.join(', ')});else RDY.push(d)});
+  const LOST=MULTI?[...FL.R,...FL.P].filter(f=>f.dates.length>1&&!f.odd).flatMap(f=>(f.bad||[]).filter(y=>y.lv==='er')):[];window._LOST=LOST.length;
   window._DY=DY;window._ER=ER;window._WHY=MULTI?(RDY.length?'':'нет дней без замечаний'):why;window._RDY=RDY;
   /* ---------- итоги: Grand Total Record / Report / всего ---------- */
   const tot=o=>o.n||F.reduce((a,k)=>a+o[k],0),AK=new Set();fs.forEach(x=>x.act.forEach(([k])=>AK.add(k)));
   const cl=COLS.filter(([k])=>AK.has(k)&&k!=='n'),gv=(x,k)=>x?x.gt[k]:0,
     T={R:R?tot(R.gt):null,P:P?tot(P.gt):null},TT=(T.R||0)+(T.P||0),big=(l,j,v,c)=>`<div class="sb ${c||''}"><span>${l}</span><b data-n="${v==null?'':v}">${v==null?'—':v}</b></div>`,
     row=(l,x,c)=>`<tr class="${c||''}"><td>${l}</td>${cl.map(([k])=>`<td class="n">${x?x(k):'—'}</td>`).join('')}<td class="n"><b>${c==='tt'?TT:(c==='r'?T.R:T.P)??'—'}</b></td></tr>`;
-  const saveBar=`<div class="bar"><button class="bt pr" data-a="svm" ${RDY.length?'':'disabled'}>Сохранить ${RDY.length} из ${OKS.length} дн. в сводную ${CAMPS[CUR].name}</button><span class="${RDY.length?(RDY.length===OKS.length?'ok':'wr'):'wr'}">${RDY.length===OKS.length?'Все дни без замечаний':SKIP.length+' дн. будут пропущены'}</span></div>${SKIP.length?`<div class="note wr"><b>Не будут сохранены:</b> ${SKIP.map(x=>`${dmy(x.d).slice(0,5)} (${esc(x.why)})`).join('; ')}</div>`:''}${ni?`<div class="note">Есть расхождения итогов внутри файлов: ${ni}. Они не блокируют сохранение дней, но проверьте карточку «Итоги внутри файлов».</div>`:''}`;
+  /* по людям, у которых есть день: строка в таблице появляется, только когда не равна Grand Total */
+  const pp=k=>fs.reduce((a,x)=>a+x.persons.reduce((b,p)=>b+(p.dt?p[k]||0:0),0),0),PD=cl.some(([k])=>pp(k)!==gv(R,k)+gv(P,k));
+  const saveBar=`<div class="bar"><button class="bt pr" data-a="svm" ${RDY.length?'':'disabled'}>Сохранить ${RDY.length} из ${OKS.length} дн. в сводную ${CAMPS[CUR].name}</button><span class="${RDY.length?(RDY.length===OKS.length?'ok':'wr'):'wr'}">${RDY.length===OKS.length?'Все дни без замечаний':SKIP.length+' дн. будут пропущены'}</span></div>${SKIP.length?`<div class="note wr"><b>Не будут сохранены:</b><ul class="rl">${SKIP.map(x=>`<li><b>${dmy(x.d).slice(0,5)}</b>: ${esc(x.why)}</li>`).join('')}</ul></div>`:''}${LOST.length?`<div class="note er"><b>Людей без даты: ${LOST.length}.</b> Они не войдут ни в один день, пока дату не исправят. Строки перечислены в карточке «Строки и итоги внутри файлов».</div>`:''}${ni?`<div class="note">Есть замечания к строкам и итогам файлов: ${ni}. Они не блокируют сохранение дней, но проверьте карточку «Строки и итоги внутри файлов».</div>`:''}`;
   const sumry=`<section class="sumry" id="sum"><header><h2>Итоги</h2><p>Grand Total из файлов: Record, Report и сумма обоих</p></header>
     <div class="sbs">${big('Record','',T.R,'r')}<span class="pl">+</span>${big('Report','',T.P,'p')}<span class="pl">=</span>${big('Всего','',TT,'tt')}</div>
-    <div class="sc"><table><tr><th></th>${cl.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Всего приёмов</th></tr>${row('Record',R&&(k=>gv(R,k)),'r')}${row('Report',P&&(k=>gv(P,k)),'p')}${row('Всего',k=>gv(R,k)+gv(P,k),'tt')}</table></div>
-    ${!OKS.length?'':MULTI?saveBar:`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>`}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!R||!P?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
+    <div class="sc"><table><tr><th></th>${cl.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Всего приёмов</th></tr>${row('Record',R&&(k=>gv(R,k)),'r')}${row('Report',P&&(k=>gv(P,k)),'p')}${row('Всего',k=>gv(R,k)+gv(P,k),'tt')}${PD?`<tr class="pd"><td>Посчитано по людям</td>${cl.map(([k])=>`<td class="n ${pp(k)!==gv(R,k)+gv(P,k)?'bad':''}">${pp(k)}</td>`).join('')}<td class="n"><b>${cl.reduce((a,[k])=>a+pp(k),0)}</b></td></tr>`:''}</table></div>
+    ${!OKS.length?'':MULTI?saveBar:`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>${WL.length?`<ul class="rl whyl">${WL.map(x=>`<li>${x.t}${x.go?` <button class="lnk" data-go="${x.go}">Показать</button>`:''}</li>`).join('')}</ul>`:''}`}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!R||!P?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
   $('#res').innerHTML=h+strip+`<div class="tiles">${tl}</div>`+cards.map(c=>ck(c[0],c[1],c[2],c[3],c[4],c[5],c[6])).join('')+sumry;fx(fs,ER)
 }
 
@@ -496,6 +557,9 @@ function renderV(){
     if(one('R').length)nt.push(`<div class="note wr">Только Record (нет Report): ${one('R').join(', ')}</div>`);
     if(one('P').length)nt.push(`<div class="note wr">Только Report (нет Record): ${one('P').join(', ')}</div>`)}
   if(BD&&D.length){const x=D.filter(d=>!BD.dates.has(d));if(x.length)nt.push(`<div class="note wr">Этих чисел нет в Breakdown, присутствие не проверено: ${x.map(d=>d.slice(8)).join(', ')}</div>`)}
+  /* строки файлов питания, которые в сверку не попали */
+  {const L=mf.flatMap(o=>(o.bad||[]).filter(y=>y.lv==='er').map(y=>`<li><b>${esc(o.name)}, строка ${y.row}</b>${y.nm?`: ${esc(y.nm)}`:''}${y.o?` (${esc(y.o)})`:''}. ${esc(y.why)}. ${esc(y.fix)}.</li>`));
+    if(L.length)nt.push(`<div class="note er"><b>Строк с ошибкой в файлах питания: ${L.length}.</b> Без исправления они сверяются не с тем днём или не сверяются совсем.<ul class="rl">${L.slice(0,15).join('')}</ul>${L.length>15?`… и ещё ${L.length-15}`:''}</div>`)}
   if(!mf.length||!BD){el.innerHTML=nt.join('')+`<div class="note">Для сверки нужны оба шага: ${!mf.length?'файлы по дням':''}${!mf.length&&!BD?' и ':''}${!BD?'файл Breakdown':''}.</div>`;return}
   window._AL={};const R=D.map(checkDay),tot=k=>R.reduce((a,r)=>a+(k==='org'?r.cntOrg:r[k].length),0),bad=R.filter(r=>r.n).length;
   const shown=VON?R.filter(r=>r.n):R;
@@ -517,6 +581,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
     MULTI=m;try{localStorage.setItem('multi',m?'1':'0')}catch(e){}DAYSEL='';render()}
   else if(a==='rmf'){const L=FL[t.dataset.k];if(L){const i=L.findIndex(f=>f.name===t.dataset.n);if(i>=0)L.splice(i,1);rebuildFiles();DAYSEL='';render();saveDay()}}
   else if(a==='svm'){const DY=window._DY||{},ready=window._RDY||[];if(!ready.length)return;const cp=CAMPS[CUR],ex=ready.filter(d=>(SUMS[cp.id]||{})[d]);
+    if(window._LOST&&!confirm(`В файлах есть люди без даты: ${window._LOST}. Их приёмы не войдут ни в один день. Сохранить без них?`))return;
     if(ex.length&&!confirm(`В сводной ${cp.name} уже есть данные за ${ex.length} дн. (${ex.map(d=>d.slice(8)).join(', ')}). Перезаписать?`))return;
     const pack={};ready.forEach(d=>{pack[d]=DY[d]});
     DB.save(CUR,pack).then(r=>{SUMS[cp.id]=r;msg(`Сохранено в сводную ${cp.name}: ${ready.length} дн.`,'ok');render()}).catch(e=>msg('Не сохранилось: '+(e.message||e),'er'))}
