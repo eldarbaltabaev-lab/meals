@@ -1,0 +1,36 @@
+name: Автотесты
+
+# Проверки на вымышленных данных: после каждой правки, перед слиянием и по кнопке Run workflow.
+# Помощник tests/lib.js лежит в репозитории «Главной», библиотека Excel для вымышленных файлов — в camp_turan: они скачиваются рядом.
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: meals
+      - name: «Главная» и camp_turan рядом (та же ветка, если она есть, иначе main)
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          for R in eldarbaltabaev-lab.github.io camp_turan; do
+            U=https://github.com/${{ github.repository_owner }}/$R
+            git clone -q --depth 1 --branch "$BRANCH" $U 2>/dev/null || git clone -q --depth 1 $U
+          done
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Браузер
+        run: npm install --no-save --no-audit --no-fund playwright@1 && npx playwright install --with-deps chromium
+      - run: node tests/rows.e2e.js
+        working-directory: meals
