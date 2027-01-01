@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
-<link rel="stylesheet" href="suite.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="suite.css?v=6">
 </head><body>
 <suite-bar></suite-bar>
 <div id="lg" class="lg"><form class="lgc" id="lgf"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></div><h2>Вход в систему</h2><p class="mu">Введите email и пароль вашего городка</p>
@@ -193,7 +193,7 @@
 <tr><td>TAKEAWAY</td><td>Только из Record</td></tr>
 <tr><td>Lunch / Обед</td><td>Обеды из Record и Report</td></tr>
 <tr><td>Dinner / Ужин</td><td>Ужины и стейки из Record и Report</td></tr>
-<tr><td>Ночной обед (Night lunch)</td><td>Столбец файла, в заголовке которого есть Night или «Ночной». Учитывается во всех итогах</td></tr>
+<tr><td>Ночной обед (Night lunch)</td><td>Только в Turan. Столбец Night или «Ночной», а также приёмы с 23:30 до 03:30 из столбцов Dinner и Out of time. Учитывается во всех итогах</td></tr>
 <tr><td>Packed meals</td><td>Из Record</td></tr>
 <tr><td>TOTAL</td><td>Сумма всех строк за день</td></tr>
 <tr><td>KAL</td><td>Компании KAZ Minerals</td></tr>
@@ -228,11 +228,11 @@
 <div class="hp-sec" id="h-files"><h2>Форматы файлов</h2></div>
 <div class="card sc"><table class="hp-table"><tr><th>Файл</th><th>Нужные столбцы</th><th>Особенности</th></tr>
 <tr><td><b>Record</b> (Meals Sheet Record, лист Details)</td><td>Person Name, Organization, Cost Code, Date, Nb Meals, 1 - BREAKFAST, 5 - BREAKFAST (TAKE AWAY), 2 - LUNCH, 3 - DINNER, 9 - PACKED MEALS</td><td>Дневной или месячный. Строки Total по компаниям (в месячном формате компания в столбце имени, организация пустая) и Grand Total нужны для сверки итогов.</td></tr>
-<tr><td><b>Report</b> (Meals report by company)</td><td>Full Name, Organization, Cost Code, Date, 1.Breakfast, 2.Lunch, 3.Dinner</td><td>Один день. Приём считается по времени в ячейке. Лист Take away (если есть) используется для проверки takeaway: имя может стоять в первом столбце или во втором, после номера.</td></tr>
+<tr><td><b>Report</b> (Meals report by company)</td><td>Full Name, Organization, Cost Code, Date, 1.Breakfast, 2.Lunch, 3.Dinner, 5.Out of time (если есть)</td><td>Один день. Приём считается по времени в ячейке. Лист Take away (если есть) используется для проверки takeaway: имя может стоять в первом столбце или во втором, после номера.</td></tr>
 <tr><td><b>Breakdown</b> (Breakdown by Company)</td><td>Organization, People Full Name, Cost Code, даты вида 01/11, период «From … to …» над таблицей</td><td>Имя может быть с запятой: сайт её убирает, порядок слов не меняет. Единица в день значит «на вахте». У человека может быть несколько строк с разными кост-кодами. Объединённые ячейки чистить не нужно.</td></tr>
 <tr><td><b>Breakdown другого ВГ</b></td><td>Такой же формат</td><td>Используется только для людей, которых нет в вашем Breakdown.</td></tr>
 </table></div>
-<div class="note"><b>Особые заголовки.</b> Столбец со словами <b>Steak</b>, <b>Stake</b> или «Стейк» (а также Steyk, Steack, «Стэйк») считается стейком и входит в ужин. Если таких столбцов несколько, они складываются. Если приём стоит в столбце, который сайт не знает, название столбца будет в замечании «Строки и итоги внутри файлов». Столбец со словом <b>Night</b> или «Ночной» считается ночным обедом и не путается с обычным обедом и ужином. Дата берётся из столбца Date, а если его нет, из имени файла (например, 02.11.2026 или 02_11_2026).</div>
+<div class="note"><b>Особые заголовки.</b> Столбец со словами <b>Steak</b>, <b>Stake</b> или «Стейк» (а также Steyk, Steack, «Стэйк») считается стейком и входит в ужин. Если таких столбцов несколько, они складываются. Если приём стоит в столбце, который сайт не знает, название столбца будет в замечании «Строки и итоги внутри файлов». Столбец со словом <b>Night</b> или «Ночной» считается ночным обедом и не путается с обычным обедом и ужином. Столбец <b>Out of time</b> раскладывается по времени: 04:00–11:00 завтрак, 11:15–15:30 обед, 16:00–23:00 ужин, 23:30–03:30 ночной обед. Если этот приём у человека уже есть, второй раз он не считается. Время между промежутками (например, 11:07) сайт покажет ошибкой с номером строки. Дата берётся из столбца Date, а если его нет, из имени файла (например, 02.11.2026 или 02_11_2026).</div>
 
 <div class="hp-sec" id="h-gloss"><h2>Словарь</h2></div>
 <div class="hp-dl">
@@ -308,9 +308,9 @@
 </main>
 <footer class="ft">Проверка отчётов по питанию. Файлы обрабатываются в вашем браузере и никуда не отправляются.</footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-<script src="export.js?v=5"></script>
+<script src="export.js?v=6"></script>
 <script type="module">
 const V="13.3.0",U=n=>`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`,$=s=>document.querySelector(s),lg=$('#lg'),er=$('#lerr');
 try{
