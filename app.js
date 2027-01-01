@@ -110,38 +110,17 @@ const iso=v=>{if(v instanceof Date){const x=new Date(v.getTime()+432e5);return`$
   const m=s.match(/(\d{1,2})[-./](\d{1,2})[-./](\d{4})/);return m?ymd(m[3],m[2],m[1]):null};
 /* столбец стейка: STEAK, STAKE, STEK, STEYK, STEACK, стейк, стэйк, стек; кириллические буквы внутри латинского слова (STEАК) тоже понимаем */
 const LAT={'а':'a','е':'e','к':'k','т':'t'},isSteak=c=>/ст[еэ]й?к/.test(c)||/st[ea]+[iy]?c?k/.test(c.replace(/[аект]/g,x=>LAT[x]));
-/* заголовок столбца: без невидимых знаков, а русские буквы внутри латинского слова («3.Dinnеr») читаем как латинские */
-const CYR={'а':'a','е':'e','о':'o','р':'p','с':'c','у':'y','х':'x','к':'k','т':'t','м':'m','н':'h','в':'b','і':'i'},
-  hdr=c=>String(c??'').toLowerCase().replace(/[\u00ad\u200b-\u200d\ufeff]/g,'').replace(/[\s\u00a0]+/g,' ').trim().replace(/[a-zа-яёі]+/g,w=>/[a-z]/.test(w)?w.replace(/[а-яёі]/g,x=>CYR[x]||x):w);
-/* в ячейке время, а не число: дата 1899 года, доля суток или «18:50:35» */
-const isClk=x=>x instanceof Date?x.getFullYear()<1900:typeof x==='number'?x>0&&x<1:/^\s*\d{1,2}:\d{2}(:\d{2})?\s*([ap]m)?\s*$/i.test(String(x??''));
-/* столбец «Out of time»: какой это приём, решает время. Минуты от полуночи, обе границы входят:
-   04:00–11:00 завтрак, 11:15–15:30 обед, 16:00–23:00 ужин, 23:30–03:30 ночной обед */
-const OOT=[['b',240,660],['l',675,930],['d',960,1380],['nl',1410,1439],['nl',0,210]],ootK=m=>(OOT.find(([,a,b])=>m>=a&&m<=b)||[''])[0],
-  hmOf=x=>typeof x==='number'?(x>0&&x<1?[Math.floor(Math.round(x*86400)/60)%1440]:[]):[...String(x??'').matchAll(/(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]m)?/gi)].map(([,h,m,a])=>(a?+h%12+(/p/i.test(a)?12:0):+h)*60+ +m),
-  hmT=m=>p2(Math.floor(m/60))+':'+p2(m%60);
 /* full — вкладка «Проверка»: ещё смотрим скрытые строки и непрочитанные листы.
    bad — всё, что сайт не смог прочитать или прочитал не так, как видно в Excel: {lv,row,nm,o,why,fix,v}. lv 'er' мешает сохранить день, 'wr' — подсказка */
 async function parse(f,full){
-  const buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:'array',cellDates:true,cellStyles:!!full}),sh=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),A=sh(wb.SheetNames[0]);
-  const h=A.findIndex(r=>r.some(c=>/cost ?code/.test(hdr(c))));if(h<0)throw new Error('не найден заголовок таблицы (Cost Code)');
-  const H=Array.from(A[h],hdr),ix=re=>H.findIndex(c=>re.test(c)),MI=H.map((c,i)=>/breakfast|lunch|dinner|ужин/.test(c)?i:-1).filter(i=>i>=0),
-    /* Report узнаём по «Full Name», по виду «3.Dinner» или по времени в ячейках приёмов (в Record там числа) */
-    rep=H.some(c=>/full name/.test(c)||/^\d ?\. ?(breakfast|lunch|dinner)/.test(c))||A.slice(h+1).filter(r=>MI.some(i=>isClk(r[i]))).length>(A.length-h-1)/4;
-  const io=ix(/organization/),ic=ix(/cost ?code/),id=(i=>i>=0?i:ix(/date|дата/))(ix(/^(date|дата)/)),inm=Math.max(0,ix(/person name|full name|^name$|^фио/));
-  const X={b:(i=>i<0&&rep?ix(/breakfast/):i)(H.findIndex(c=>/breakfast/.test(c)&&!/take/.test(c))),t:rep?-1:H.findIndex(c=>/take/.test(c)&&!isSteak(c)),l:H.findIndex(c=>/lunch/.test(c)&&!/night|ночн/.test(c)&&!isSteak(c)),nl:H.findIndex(c=>/night|ночн/.test(c)&&!isSteak(c)),d:H.findIndex(c=>/dinner|ужин/.test(c)&&!/night|ночн/.test(c)&&!isSteak(c)),p:ix(/packed/),s:H.findIndex(isSteak),n:ix(/nb meals/)};
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true,cellStyles:!!full}),sh=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}),A=sh(wb.SheetNames[0]);
+  const h=A.findIndex(r=>r.some(c=>/cost ?code/i.test(c||'')));if(h<0)throw new Error('не найден заголовок таблицы (Cost Code)');
+  const H=A[h].map(c=>String(c||'').toLowerCase()),rep=H.some(c=>/full name/.test(c)),ix=re=>H.findIndex(c=>re.test(c));
+  const io=ix(/organization/),ic=ix(/cost ?code/),id=(i=>i>=0?i:ix(/date|дата/))(ix(/^(date|дата)/)),inm=Math.max(0,ix(/person name|full name/));
+  const X={b:rep?ix(/breakfast/):H.findIndex(c=>/breakfast/.test(c)&&!/take/.test(c)),t:rep?-1:H.findIndex(c=>/take/.test(c)&&!isSteak(c)),l:H.findIndex(c=>/lunch/.test(c)&&!/night|ночн/.test(c)&&!isSteak(c)),nl:H.findIndex(c=>/night|ночн/.test(c)&&!isSteak(c)),d:H.findIndex(c=>/dinner|ужин/.test(c)&&!/night|ночн/.test(c)&&!isSteak(c)),p:ix(/packed/),s:H.findIndex(isSteak),n:ix(/nb meals/)};
   /* столбцов стейка может быть несколько: складываем все. UNK — столбцы, которые сайт не знает (для подсказки в замечании) */
-  const SX=H.map((c,i)=>isSteak(c)?i:-1).filter(i=>i>=0),OT=rep?H.map((c,i)=>/out\W*of\W*time|вне\W*врем/.test(c)?i:-1).filter(i=>i>=0):[],
-    /* один и тот же столбец бывает в файле дважды («3.Dinner» и ещё раз «3.Dinner»): берём все */
-    key=c=>c.replace(/[^a-zа-яё]/g,''),lead=c=>(c.match(/^\D*(\d+)/)||[])[1]||'',same=(a,b)=>key(a)===key(b)&&(lead(a)===lead(b)||!lead(a)||!lead(b)),
-    CX=Object.fromEntries(Object.entries(X).map(([k,j])=>[k,j<0?[]:H.map((c,i)=>i).filter(i=>i===j||k!=='n'&&k!=='s'&&same(H[i],H[j]))])),
-    USED=new Set([io,ic,id,inm,...SX,...OT,...Object.values(CX).flat()]),UNK=H.map((c,i)=>i).filter(i=>!USED.has(i)),lost={};
-  const cols=k=>k==='s'?SX:CX[k],val=x=>x instanceof Date||isClk(x)?(!rep&&isClk(x)?1:0):Number(x)||0,num=(r,k)=>cols(k).reduce((a,i)=>a+val(r[i]),0),
-    /* Report: приём есть, если ячейка не пустая. Под объединённой шапкой время может стоять на столбец правее */
-    full1=(r,i)=>r[i]!=null&&r[i]!==''?r[i]:!H[i+1]&&isClk(r[i+1])?r[i+1]:null,
-    g=(r,k)=>{if(k==='n'||!rep)return num(r,k);const L=cols(k).map(i=>full1(r,i)).filter(x=>x!=null);if(k==='s'||L.length<2)return L.length;return new Set(L.filter(isClk).map(String)).size||1};
-  /* «Out of time» нужен до минуты, поэтому время берём числом из файла, а не датой браузера */
-  const TUR=cid()==='turan',RAW=rep?XLSX.utils.sheet_to_json(XLSX.read(buf,{type:'array',sheets:0}).Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:null}):null,OD={},OA={},OM={},ODUP=[];let NITE=0;
+  const SX=H.map((c,i)=>isSteak(c)?i:-1).filter(i=>i>=0),USED=new Set([io,ic,id,inm,...SX,...Object.values(X)]),UNK=H.map((c,i)=>i).filter(i=>!USED.has(i)),lost={};
+  const cols=k=>k==='s'?SX:X[k]<0?[]:[X[k]],num=(r,k)=>cols(k).reduce((a,i)=>a+(Number(r[i])||0),0),g=(r,k)=>k==='n'||!rep?num(r,k):cols(k).reduce((a,i)=>a+(r[i]!=null&&r[i]!==''?1:0),0);
   const zr=()=>({b:0,t:0,l:0,d:0,nl:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null,GR=0;
   const ws=wb.Sheets[wb.SheetNames[0]],r0=XLSX.utils.decode_range(ws['!ref']||'A1').s.r+1,bad=[],undef=[],PR={},CR={},hid=[],
     eats=v=>COLS.filter(([k])=>k!=='n'&&v[k]>0).map(([k,n])=>v[k]>1?`${n} ${v[k]}`:n).join(', '),
@@ -155,19 +134,6 @@ async function parse(f,full){
     if(/^grand total$/i.test(os)){GT=zr();GR=row;COLS.forEach(([k])=>GT[k]=num(r,k));continue}
     if(/^total$/i.test(os)){const n=String(r[inm]??'').trim(),T=CT[n]||(CT[n]=zr());CR[n]=row;COLS.forEach(([k])=>T[k]+=num(r,k));continue}
     const v={};COLS.forEach(([k])=>v[k]=g(r,k));const nm=String(r[inm]??'').trim(),d=iso(r[id]);if(d)dates.add(d);
-    /* «Out of time»: добавляем приём по времени. OD — сколько добавлено по компании, нужно для сверки со строками Total */
-    let stray=0;const e=OD[os]||(OD[os]=zr());
-    /* ужин и ночной обед различаем по времени: 16:00–23:00 в столбце Night — это ужин, 23:30–03:30 в столбце Dinner — ночной обед (он есть только в Turan) */
-    if(RAW)[['nl','d',1],['d','nl',TUR]].forEach(([a,b,on])=>{if(v[a]!==1||v[b]>0||b==='d'&&v.s>0)return;
-      const m=cols(a).flatMap(j=>hmOf(RAW[i][j]??(H[j+1]?'':RAW[i][j+1])));if(m.length!==1||ootK(m[0])!==b)return;if(!on){NITE++;return}v[a]=0;v[b]=1;e[a]--;e[b]++;OM[b]=(OM[b]||0)+1});
-    if(OT.length){let dup=0;
-      OT.forEach(j=>{const x=RAW[i][j],t=String(x??'').trim(),T=hmOf(x);if(!t||x===0||/^[-–—]+$/.test(t))return;
-        if(!T.length){stray++;flag('er',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: не видно, какой это приём`,'Впишите время или перенесите в столбец приёма');return}
-        T.forEach(m=>{const k=ootK(m);if(!k){stray++;flag('er',row,nm,os,`${cname(j)} ${hmT(m)}: это время между приёмами, сайт его не посчитал`,'Перенесите время в столбец нужного приёма или удалите его');return}
-          if(v[k]>0||k==='d'&&v.s>0){dup++;return}v[k]=1;e[k]++;OA[k]=(OA[k]||0)+1})});
-      if(dup){ODUP.push(row);if(X.n>=0&&v.n-stray===F.reduce((a,k)=>a+v[k],0)+dup){v.n-=dup;e.n-=dup}}}
-    /* время в столбце, которого сайт не знает: молча не пропускаем */
-    if(rep)UNK.forEach(j=>{if(H[j]&&isClk(r[j])){const n=String(A[h][j]).trim();lost[n]=(lost[n]||0)+1}});
     persons.push({nm,k:pkey(nm),o:String(o??''),c:String(r[ic]??''),...v,dt:d||'',r:row,rd:d?'':String(r[id]??'').trim()});
     const pr=PR[os]||(PR[os]=[row,row]);pr[1]=row;if(isHid(i))hid.push(row);
     if(!nm)flag('wr',row,'',os,'Не указано имя','Впишите имя: без него человека не с чем сравнить');
@@ -176,14 +142,12 @@ async function parse(f,full){
       if(k==='n'||!rep){if(isNaN(Number(x))&&!/^[-–—]+$/.test(t))flag('wr',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: сайт это не посчитал`,'Нужно число')}
       else if(x===0||!/\d/.test(t))flag('wr',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: сайт посчитал это как приём`,'Если приёма не было, очистите ячейку')}));
     const Po=P[os]||(P[os]=zr());COLS.forEach(([k])=>Po[k]+=v[k]);
-    const cnt=F.reduce((a,k)=>a+v[k],0);if(X.n>=0&&v.n!==cnt&&!(stray&&v.n===cnt+stray)){
+    const cnt=F.reduce((a,k)=>a+v[k],0);if(X.n>=0&&v.n!==cnt){
       const u=v.n>cnt?UNK.filter(i=>{const q=Number(r[i]);return q>0&&q<=v.n-cnt}).map(i=>String(A[h][i]||'').trim()||'без названия, '+XLSX.utils.encode_col(i)):[];u.forEach(n=>lost[n]=(lost[n]||0)+1);
       bp.push(`Строка ${row}, ${nm} («${os}»): Nb Meals ${v.n}, по колонкам ${cnt}${u.length?`. Не распознан столбец: ${u.map(n=>`«${n}»`).join(', ')}`:''}`)}}
   /* строка без компании и даты: в месячном файле так записан итог компании, но так же выглядит и человек, у которого забыли вписать и то и другое */
   undef.forEach(({row,nm,r})=>{if(P[nm]||Object.keys(P).some(x=>loose(x)===loose(nm))){const T=CT[nm]||(CT[nm]=zr());CR[nm]=row;COLS.forEach(([k])=>T[k]+=num(r,k));return}
     const v=zr();COLS.forEach(([k])=>v[k]=g(r,k));if(F.some(k=>v[k]>0))flag('er',row,nm,'','Не указаны ни компания, ни дата: сайт не посчитал эту строку','Впишите компанию, кост-код и дату',v)});
-  /* в строках Total приёмы из «Out of time» стоят отдельно: раскладываем их так же, как у людей. Если в Total они уже учтены, не трогаем */
-  const fit=(T,S,e)=>{if(T&&S&&e)[...F,'n'].forEach(k=>{if(e[k]&&T[k]!==S[k])T[k]+=e[k]})};Object.keys(CT).forEach(n=>fit(CT[n],P[n],OD[n]));
   let dfn=false,odd=false;if(!dates.size){const fd=iso(f.name),ex=persons.find(p=>p.rd);if(ex)flag('wr',ex.r,'','',`Даты в столбце ${cname(id)} не читаются (например, «${ex.rd}»)${fd?': дата взята из имени файла':''}`,'Нужен вид 29.12.2026');if(fd){dates.add(fd);persons.forEach(p=>p.dt=fd);dfn=true}}
   else{
     const cd={};persons.forEach(p=>{if(p.dt)cd[p.dt]=(cd[p.dt]||0)+1});const[top,tn]=Object.entries(cd).sort((a,b)=>b[1]-a[1])[0],oth=Object.values(cd).reduce((a,b)=>a+b,0)-tn;
@@ -192,12 +156,12 @@ async function parse(f,full){
     persons.forEach(p=>{const ate=F.some(k=>p[k]>0);
       if(!p.dt)flag(ate?'er':'wr',p.r,p.nm,p.o,p.rd?`Дата «${p.rd}» не читается`:'Не указана дата',dates.size===1||odd?`Впишите ${dmy(top)}, как у остальных`:'Впишите дату, например '+dmy(top),p);
       else if(odd&&p.dt!==top)flag('er',p.r,p.nm,p.o,`Дата ${dmy(p.dt)}, а у остальных ${dmy(top)}`,'Исправьте дату или уберите строку из этого файла',p)})}
-  const iss=[],act=COLS.filter(([k])=>X[k]>=0||OA[k]||OM[k]),cmp=(lab,a,b,la,lb)=>{const d=act.filter(([k])=>a[k]!==b[k]);if(d.length)iss.push(`${lab}: `+d.map(([k,n])=>`${n} — ${la} ${a[k]}, ${lb} ${b[k]} (${b[k]<a[k]?'меньше':'больше'} на ${Math.abs(a[k]-b[k])})`).join('; '))},
+  const iss=[],act=COLS.filter(([k])=>X[k]>=0),cmp=(lab,a,b,la,lb)=>{const d=act.filter(([k])=>a[k]!==b[k]);if(d.length)iss.push(`${lab}: `+d.map(([k,n])=>`${n} — ${la} ${a[k]}, ${lb} ${b[k]} (${b[k]<a[k]?'меньше':'больше'} на ${Math.abs(a[k]-b[k])})`).join('; '))},
     cn=n=>`«${n||'компания не указана'}»${PR[n]?PR[n][0]===PR[n][1]?`, человек в строке ${PR[n][0]}`:`, люди в строках ${PR[n][0]}–${PR[n][1]}`:''}${CR[n]?`, Total в строке ${CR[n]}`:''}`;
   const sm=O=>Object.values(O).reduce((a,x)=>{COLS.forEach(([k])=>a[k]+=x[k]);return a},zr());
   if(!Object.keys(CT).length)iss.push('В файле нет строк Total по компаниям');
   else[...new Set([...Object.keys(P),...Object.keys(CT)])].forEach(n=>{if(!CT[n])iss.push(`${cn(n)}: нет строки Total`);else cmp(cn(n),CT[n],P[n]||zr(),'в Total','по людям')});
-  const SP=sm(P),SC=sm(CT);fit(GT,SP,sm(OD));
+  const SP=sm(P),SC=sm(CT);
   if(GT){cmp(`Grand Total в строке ${GR} и Total компаний`,GT,SC,'в Grand Total','сумма Total');cmp(`Grand Total в строке ${GR} и люди`,GT,SP,'в Grand Total','по людям')}else iss.push('В файле нет строки Grand Total');
   Object.entries(lost).forEach(([n,c])=>iss.push(`Столбец «${n}» сайт не знает, приёмы из него не посчитаны (людей: ${c})`));
   if(bp.length){iss.push(`Nb Meals не равен числу приёмов у людей (${bp.length}):`);bp.slice(0,15).forEach(x=>iss.push('→ '+x));if(bp.length>15)iss.push(`→ … и ещё ${bp.length-15}`)}
@@ -205,15 +169,11 @@ async function parse(f,full){
   /* первым столбцом бывает номер строки: тогда имя во втором, компания в третьем */
   if(ts)for(const r of sh(ts)){if(r.slice(0,3).some(x=>/name|имя|фио/i.test(String(x??''))))continue;const q=/^\d*$/.test(String(r[0]??'').trim())&&/\D/.test(String(r[1]??'').trim())?1:0,n=String(r[q]??'').trim();if(n)tk.push({nm:n,o:String(r[q+1]??''),d:dates.size===1?[...dates][0]:''})}
   /* чего не видно в Excel или на сайте: скрытые строки с людьми и листы, которые сайт не читает */
-  const inf=[];if(Object.keys(OA).length)inf.push(`Из столбца «Out of time» посчитано по времени: ${COLS.filter(([k])=>OA[k]).map(([k,n])=>`${n} ${OA[k]}`).join(', ')}.`);
-  if(OM.nl)inf.push(`В столбце Dinner время 23:30–03:30: посчитано как ночной обед: ${OM.nl}.`);if(OM.d)inf.push(`В столбце Night время 16:00–23:00: посчитано как ужин: ${OM.d}.`);
-  if(NITE)inf.push(`В столбце Dinner время 23:30–03:30: ${NITE}. Посчитано как ужин, потому что ночной обед ведётся только в Turan.`);
-  if(ODUP.length)inf.push(`«Out of time» у людей, у которых этот приём уже есть в своём столбце: ${ODUP.length} (${ODUP.length>1?'строки':'строка'} ${ODUP.slice(0,12).join(', ')}${ODUP.length>12?' …':''}). Второй раз сайт его не считал.`);
-  if(hid.length)inf.push(`Скрытых строк с людьми: ${hid.length} (${hid.slice(0,12).join(', ')}${hid.length>12?' …':''}). В Excel их не видно, но сайт их посчитал.`);
+  const inf=[];if(hid.length)inf.push(`Скрытых строк с людьми: ${hid.length} (${hid.slice(0,12).join(', ')}${hid.length>12?' …':''}). В Excel их не видно, но сайт их посчитал.`);
   if(full){const no=wb.SheetNames.slice(1).filter(n=>n!==ts).map(n=>[n,sh(n).filter(r=>r.some(x=>x!=null&&String(x).trim()!=='')).length]).filter(x=>x[1]);if(no.length)inf.push(`Сайт не читает листы: ${no.map(([n,c])=>`«${n}» (строк: ${c})`).join(', ')}.`)}
   bad.sort((a,b)=>a.row-b.row);
   const tb=`<div class="sc"><table><tr><th></th>${act.map(([,n])=>`<th class="n">${n}</th>`).join('')}</tr>${[['Σ людей',SP],['Σ Total компаний',SC],['Grand Total в файле',GT]].filter(x=>x[1]).map(([l,O])=>`<tr><td>${l}</td>${act.map(([k])=>`<td class="n ${GT&&O[k]!==GT[k]?'er':''}">${O[k]}</td>`).join('')}</tr>`).join('')}</table></div>`;
-  return{kind:rep?'P':'R',name:f.name,persons,tk,iss,tb,dates:[...dates].sort(),dfn,odd,bad,inf,at:Date.now(),mt:f.lastModified||0,gt:GT||SP,hasGT:!!GT,act,nite:NITE}
+  return{kind:rep?'P':'R',name:f.name,persons,tk,iss,tb,dates:[...dates].sort(),dfn,odd,bad,inf,at:Date.now(),mt:f.lastModified||0,gt:GT||SP,hasGT:!!GT,act}
 }
 /* ---------- накопление файлов (режим «Несколько дней») ---------- */
 function mergeFiles(list){
@@ -290,8 +250,6 @@ function render(){
   const shown=MULTI?[...FL.R,...FL.P]:fs;
   let h=`<div class="files">${shown.map(x=>`<div class="fc">${tag(x.kind)}<span class="fn">${esc(x.name)}</span><span class="fm">${fdates(x)}${x.dfn?' (из имени файла)':''}</span><span class="fm">людей: <b>${x.persons.length}</b></span>${x.at&&!MULTI?`<span class="fm">${x.mt?`сохранён ${fmtAt(x.mt)}, `:''}загружен ${fmtAt(x.at)}</span>`:''}${MULTI?`<button class="chipx" data-a="rmf" data-k="${x.kind}" data-n="${esc(x.name)}" title="Убрать файл из проверки" aria-label="Убрать файл">✕</button>`:''}</div>`).join('')}</div>`;
   const old=shown.filter(x=>x.old);if(old.length)h+=`<div class="note wr"><b>Файл изменился после загрузки:</b> ${old.map(x=>esc(x.name)).join(', ')}. На сайте прежняя версия. Загрузите его снова.</div>`;
-  /* ночной обед из столбца Dinner определяется при загрузке: городок сменили на Turan позже — файл нужно прочитать заново */
-  const nt0=CAMPS[CUR].id==='turan'?shown.filter(x=>x.nite):[];if(nt0.length)h+=`<div class="note wr"><b>Загрузите снова:</b> ${nt0.map(x=>esc(x.name)).join(', ')}. Файл прочитан для другого городка, ночной обед в нём посчитан как ужин.</div>`;
   /* строки, которые сайт не смог посчитать: сразу под файлами, до плиток */
   const nof=x=>`${LBL[x.k]}${MULTI&&x.f?` «${x.f}»`:''}, строка ${x.row}`,rowT=x=>`<b>${esc(nof(x))}</b>${x.nm?`: ${esc(x.nm)}`:''}${x.o?` (${esc(x.o)})`:''}. ${esc(x.why)}${x.v?`, не вошло в день: ${esc(x.v)}`:''}. ${esc(x.fix)}.`,
     RB=fs.flatMap(x=>(x.bad||[]).map(y=>({...y,k:x.kind}))),RE=RB.filter(x=>x.lv==='er');
