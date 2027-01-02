@@ -407,6 +407,7 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         await p.click('[data-a=job][data-v=rep]');
         await p.waitForFunction(() => window.eval('FL').R.length, null, { timeout: 5000 }).catch(() => {});
         await p.waitForTimeout(200);
+        t('режим, выбранный во время медленного старта, не отменяется', (await p.getAttribute('#p-c', 'data-job')) === 'rep');
         t('медленная память браузера: файлы дня вернулись', (await p.evaluate(() => window.eval('FL').R.length)) === 1 && (await p.evaluate(async () => Object.keys(await window.eval('IDB').all()).filter((k) => k.startsWith('day:')).length)) === 1);
         t('медленная память браузера: справочник с сервера не заменился исходным', (await p.evaluate(() => window.eval('ref').map((x) => x.o).sort().join())) === [B, A].join(), await p.evaluate(() => window.eval('ref').length));
         /* обычная проверка: под человеком строка без имени, та же компания, другой код */

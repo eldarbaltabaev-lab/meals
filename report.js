@@ -3,7 +3,7 @@
    Проверки те же, что в обычном режиме (render() и checkDay() в app.js), отличаются подсказки, порядок и кнопка внизу.
    Подключается раньше app.js: здесь только объявления, работать они начинают, когда их вызывает app.js.
    Данные живут вместе с файлами дня в браузере (IndexedDB, ключ day:…), на сервер не уходят. */
-let REP=false,RSTEP=1,RBD=null,RAUX=[],RDONE=null,RNOTE=null,REPWHY='';        /* REPWHY: почему с первого шага ещё нельзя дальше, ставит render() */
+let REP=false,JOBSET=false,RSTEP=1,RBD=null,RAUX=[],RDONE=null,RNOTE=null,REPWHY='';        /* REPWHY: почему с первого шага ещё нельзя дальше, ставит render() */
 window._AL=window._AL||{};                    /* пары компаний под кнопками «Считать одинаковыми» и «В исключения» */
 try{REP=localStorage.getItem('meals-report')==='1'}catch(e){}
 
@@ -30,7 +30,7 @@ function setJob(rep){
   if(rep&&(FL.R.length>1||FL.P.length>1)){
     if(!confirm('Готовый отчёт собирается за один день. Останется по одному файлу каждого типа (последний загруженный). Продолжить?'))return;
     FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1);rebuildFiles()}
-  REP=rep;RSTEP=1;DAYSEL='';RNOTE=null;
+  REP=rep;JOBSET=true;RSTEP=1;DAYSEL='';RNOTE=null;
   try{localStorage.setItem('meals-report',rep?'1':'0');MULTI=!rep&&localStorage.getItem('multi')==='1'}catch(e){MULTI=false}
   msg('');render();if(FL.R.length||FL.P.length)saveDay()       /* файлов на экране нет: копию в памяти браузера не трогаем */
 }

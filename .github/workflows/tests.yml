@@ -37,3 +37,6 @@ jobs:
       - run: node tests/report.e2e.js
         if: always()
         working-directory: meals
+      - run: node tests/lists.e2e.js
+        if: always()
+        working-directory: meals

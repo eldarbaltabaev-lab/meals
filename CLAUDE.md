@@ -56,6 +56,7 @@
 ```
 node tests/rows.e2e.js          # чтение файлов, строки с ошибкой, сохранение дня
 node tests/report.e2e.js        # готовый отчёт: ошибки, сверка, готовый Excel
+node tests/lists.e2e.js         # справочник и списки: медленный сервер, память браузера, нет связи
 ```
 Браузерным проверкам нужен Playwright и рядом, в соседней папке, репозиторий «Главной» (общий помощник `tests/lib.js`).
 Нет рядом — подключи его через `add_repo` или `git clone https://github.com/eldarbaltabaev-lab/eldarbaltabaev-lab.github.io`.

@@ -7,7 +7,7 @@ const kk=(o,c)=>o+'\u0001'+c,nk=s=>String(s??'').toLowerCase().replace(/ё/g,'е
 const F=['b','t','l','d','nl','p','s'],COLS=[['b','завтрак'],['t','take away'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed'],['s','стейк'],['n','Nb Meals']];
 let ref=[],rk=new Set(),RO=new Map(),RC=new Map(),FILES={R:null,P:null},ready=false,DIS=new Set(),SUMS={},SMS={},SSUB={},SCO={},CUR=0;
 const CAMPS=[{id:'perm',name:'Permanent',col:'days'},{id:'kerege',name:'Kerege',col:'days_kerege'},{id:'turan',name:'Turan',col:'days_turan'}],KAL=o=>/^kaz[_ ]?minerals/i.test(String(o));
-const KINDS=['ref','exc','nres','alias','dis'];let SET={},DIRTY=new Set(),LOCAL=null,ACCESSIDS=null,LASTSYNC=0,LASTERR=null,FLUSHING=null;
+const KINDS=['ref','exc','nres','alias','dis'];let SET={},DIRTY=new Set(),LOCAL=null,LATE=null,SYNCED=false,ACCESSIDS=null,LASTSYNC=0,LASTERR=null,FLUSHING=null;
 const cid=()=>CAMPS[CUR].id,mkSet=()=>({ref:SEED.map(x=>({...x})),exc:[],nres:[],alias:[],dis:[]}),ST=()=>SET[cid()]||(SET[cid()]=mkSet());
 const msg=(t,c)=>{$('#msg').className=c||'mu';$('#msg').textContent=t};
 
@@ -31,8 +31,9 @@ window.setAccess=ids=>{const ok=i=>!ids||ids.includes(CAMPS[i].id);
 function openHash(){const q={'#sverka':'[data-t="v"]','#svodnaya':'[data-t^="s"]:not(.hid)'}[location.hash];if(!q||!(window.FB&&FB.user))return;
   const b=document.querySelector('.tabs '+q);if(b)b.click();history.replaceState(null,'',location.pathname+location.search)}
 window.onFB=(days,dis,sets)=>{SUMS=days||{};SMS={};
-  if(sets)adoptSets(sets,dis||[]);
+  if(sets)adoptSets(sets,dis||[]);else{SYNCED=false;LATE=null}
   if(!(window.FB&&FB.user)){SET={};DIRTY.clear();ref=SEED.map(x=>({...x}));reidx();EXC.length=0;NRES.length=0;ALI=new Set();DIS=new Set();if(MF.size||BD||AUX.length){MF=new Map();BD=null;AUX=[]}if(FL.R.length||FL.P.length||RBD){dropDay();wipeDay()}VER++;setSync('ok')}
+  if(!sets&&window.FB&&FB.user)setSync('wait');
   render();renderLists();loadSess();loadDay()};
 const reidx=()=>{rk=new Set(ref.map(x=>kk(x.o,x.c)));RO=new Map();RC=new Map();
   ref.forEach(x=>{(RO.get(x.o)||RO.set(x.o,[]).get(x.o)).push(x.c);(RC.get(x.c)||RC.set(x.c,[]).get(x.c)).push(x.o)})};
@@ -43,9 +44,18 @@ const saveRef=async()=>{ST().ref=ref.map(x=>({...x}));reidx();await push('ref');
 const allowedCamps=()=>CAMPS.filter(c=>!ACCESSIDS||ACCESSIDS.includes(c.id));
 function activate(id){const S=SET[id];if(!S)return;ref=(S.ref||[]).map(x=>({...x}));reidx();EXC.length=0;EXC.push(...(S.exc||[]).map(x=>({...x})));NRES.length=0;NRES.push(...(S.nres||[]).map(x=>({...x})));ALI=new Set(S.alias||[]);DIS=new Set(S.dis||[]);VER++}
 function setSync(st){const e=$('#sync');if(!e)return;const logged=!!(window.FB&&FB.user);
-  const T={ok:['ok','Сохранено на сервере',(LASTSYNC?'Последнее сохранение: '+fmtAt(LASTSYNC)+'. ':'')+'Нажмите, чтобы обновить данные с сервера.'],busy:['busy','Сохраняю…','Идёт запись на сервер'],err:['err',`Не сохранено: ${DIRTY.size}. Повторить`,'Изменения пока только в браузере. Нажмите, чтобы повторить. '+(LASTERR?String(LASTERR.code||LASTERR.message||LASTERR):'')],off:['err','Нет связи: пока в браузере','Изменения отправятся на сервер, когда связь появится.']}[st]||['ok','Сохранено на сервере',''];
+  const T={ok:['ok','Сохранено на сервере',(LASTSYNC?'Последнее сохранение: '+fmtAt(LASTSYNC)+'. ':'')+'Нажмите, чтобы обновить данные с сервера.'],busy:['busy','Сохраняю…','Идёт запись на сервер'],err:['err',`Не сохранено: ${DIRTY.size}. Повторить`,'Изменения пока только в браузере. Нажмите, чтобы повторить. '+(LASTERR?String(LASTERR.code||LASTERR.message||LASTERR):'')],off:['err','Нет связи: пока в браузере','Изменения отправятся на сервер, когда связь появится.'],wait:['busy','Загружаю списки…','Справочник и списки ещё не пришли с сервера, править их пока нельзя.'],fail:['err','Списки не загружены. Повторить','Сервер не ответил. Нажмите, чтобы загрузить справочник и списки ещё раз.']}[st]||['ok','Сохранено на сервере',''];
   e.className='hchip sync '+T[0]+(logged?'':' hid');e.textContent=T[1];e.title=T[2]}
-async function push(kind,camp){camp=camp||cid();const S=SET[camp];if(!S)return;
+/* На сервер уходит весь список целиком. Пока настоящие списки не пришли, на экране исходные: правка в эту минуту стёрла бы настоящие.
+   Поэтому до ответа сервера списки не правим (SYNCED ставит adoptSets) и говорим об этом */
+const LISTACT=new Set(['add','addu','del','dis','disr','ladd','lbulk','ldel','exq','exo','nrq','ali','impadd','imprep','rs','rr']);
+function listsOff(){if(SYNCED||!(window.FB&&FB.user))return false;
+  alert('Справочник и списки ещё не пришли с сервера, поэтому правка не записана. Подождите пару секунд и повторите. Если в шапке написано «Списки не загружены», нажмите на эту надпись.');return true}
+/* загрузить списки с сервера заново; на это время правки тоже закрыты */
+function resync(say){if(!(window.FB&&FB.user))return;const was=SYNCED;SYNCED=false;setSync(was?'busy':'wait');
+  FB.pull().then(()=>{LASTSYNC=Date.now();setSync(SYNCED?'ok':'wait');if(say)msg('Данные обновлены с сервера','ok')})
+    .catch(e=>{SYNCED=was;LASTERR=e;setSync(was?'err':'fail');msg('Не удалось обновить: '+(e.message||e),'er')})}
+async function push(kind,camp){camp=camp||cid();const S=SET[camp];if(!S||(window.FB&&FB.user&&!SYNCED))return;
   try{await IDB.set(kind+'_'+camp,{list:S[kind]})}catch(e){}
   if(!(window.FB&&FB.user))return;DIRTY.add(camp+':'+kind);return flush()}
 async function flush(){
@@ -58,19 +68,25 @@ async function flush(){
   }finally{FLUSHING=null}})();return FLUSHING}
 const KIND_RU={ref:'справочник',exc:'исключения',nres:'не проживающие',alias:'пары «считать одинаковыми»',dis:'«устранено»'};
 function adoptSets(sets,legDis){
-  const ids=allowedCamps().map(c=>c.id),prim=ids[0],L=LOCAL||{},mig=[];
+  const ids=allowedCamps().map(c=>c.id),prim=ids[0],L=LOCAL||{},mig=[];let late=false;
   const leg={ref:L.ref&&L.ref.list,exc:L.exc&&L.exc.list,nres:L.nores&&L.nores.list,alias:L.alias&&L.alias.list,dis:(L.dis&&L.dis.list&&L.dis.list.length)?L.dis.list:legDis};
   ids.forEach(id=>{const S=SET[id]||(SET[id]={}),srv=sets[id]||{};
     KINDS.forEach(k=>{
       if(srv[k]){S[k]=srv[k];IDB.set(k+'_'+id,{list:S[k]}).catch(()=>{});return}
+      /* память браузера ещё не открылась: своих списков мы пока не видели, на сервер ничего не пишем, решит lateSets() */
+      if(!LOCAL){S[k]=k==='ref'?SEED.map(x=>({...x})):[];late=true;return}
       let v=L[k+'_'+id]&&L[k+'_'+id].list;
       if(!v&&id===prim&&leg[k]&&(k==='ref'||leg[k].length)){v=leg[k];mig.push(k)}
       if(!v)v=k==='ref'?SEED.map(x=>({...x})):[];
       S[k]=v;DIRTY.add(id+':'+k)})});
+  LATE=late?[sets,legDis]:null;SYNCED=!late;setSync(late?'wait':'ok');
   if(!ids.includes(cid()))CUR=Math.max(0,CAMPS.findIndex(c=>c.id===prim));
   activate(cid());
   if(mig.length)msg('Первый вход после обновления: данные из этого браузера ('+mig.map(k=>KIND_RU[k]).join(', ')+') записаны на сервер для городка '+CAMPS.find(c=>c.id===prim).name,'ok');
   flush()}
+/* память браузера открылась после ответа сервера: списки с сервера главнее её копии, а те, которых на сервере нет, берём из неё,
+   как при обычном входе */
+function lateSets(){if(!(window.FB&&FB.user))return;if(LATE){const a=LATE;LATE=null;adoptSets(...a)}else if(SYNCED)activate(cid())}
 async function init(){
   try{await IDB.open();const o=await IDB.all();LOCAL=o;
     for(const k in o)if(/^d_|^kaz$/.test(k))await IDB.del(k);
@@ -79,11 +95,9 @@ async function init(){
     if(o.dis)DIS=new Set(o.dis.list||[]);
     if(o.alias)ALI=new Set(o.alias.list||[]);
     if(o.exc)EXC.push(...(o.exc.list||[]));if(o.nores)NRES.push(...(o.nores.list||[]));
-    /* вход мог успеть раньше, чем открылась память браузера. Тогда списки уже пришли с сервера и главнее копии из браузера: без этой строки
-       справочник становился исходным, и следующая правка записывала его на сервер поверх настоящего */
-    if(SET[cid()])activate(cid());
+    lateSets();
     reidx();ready=true;render();renderLists();loadSess();loadDay()
-  }catch(e){msg('Не удалось открыть хранилище браузера: '+(e.message||e),'er')}
+  }catch(e){LOCAL=LOCAL||{};lateSets();msg('Не удалось открыть хранилище браузера: '+(e.message||e),'er')}
 }
 
 /* ---------- разбор различий ---------- */
@@ -212,7 +226,8 @@ async function loadDay(){if(!dayOn()||FL.R.length||FL.P.length)return;
     for(const x in all)if(x.startsWith('day:')&&x!==k&&!(all[x].at>Date.now()-864e5))await IDB.del(x);
     if(!o||FL.R.length||FL.P.length)return;
     /* режим запомнен вместе с файлами: его могли сменить в другой вкладке браузера */
-    if(typeof o.rep==='boolean'&&o.rep!==REP){REP=o.rep;try{MULTI=!REP&&localStorage.getItem('multi')==='1'}catch(e){MULTI=false}}
+    if(typeof o.rep==='boolean'&&o.rep!==REP&&JOBSET)o.step=1;             /* человек уже сам выбрал режим: не меняем */
+    else if(typeof o.rep==='boolean'&&o.rep!==REP){REP=o.rep;try{MULTI=!REP&&localStorage.getItem('multi')==='1'}catch(e){MULTI=false}}
     FL={R:o.R||[],P:o.P||[]};if(!MULTI&&(FL.R.length>1||FL.P.length>1)){FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1)}
     if(o.bd)RBD=mkBD(o.bd.name,o.bd.L);RAUX=(o.ax||[]).map(x=>mkBD(x.name,x.L));RSTEP=o.step||1;
     rebuildFiles();DAYSEL='';render();
@@ -616,7 +631,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   if(t.dataset.day!==undefined){DAYSEL=t.dataset.day;render();return}
   if(t.dataset.go){const el=document.getElementById(t.dataset.go);if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
   if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','e','n','r','s0','s1','s2','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));if(t.dataset.t==='c')drawRep();return}
-  const a=t.dataset.a;
+  const a=t.dataset.a;if(LISTACT.has(a)&&listsOff())return;
   if(a==='pick')$('#fi').click();
   else if(a==='sk'){const b=document.body.classList.toggle('nosky');try{localStorage.setItem('sky',b?'0':'1')}catch(e){}}
   else if(a==='job')setJob(t.dataset.v==='rep');
@@ -670,12 +685,13 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   else if(a==='impx'){IMP=null;renderImp()}
   else if(a==='tpl')xlsDl('calculator_template.xlsx',[['Компания','Кост-код'],['TOO EXAMPLE COMPANY','03-1-02-00000-26'],['TOO SECOND COMPANY','KMM-ITE-GEN-00']])
   else if(a==='xp')xlsDl('calculator_'+new Date().toISOString().slice(0,10)+'.xlsx',[['Компания','Кост-код'],...ref.map(x=>[x.o,x.c])])
-  else if(a==='syncnow'){if(DIRTY.size)flush();else if(window.FB&&FB.user){setSync('busy');FB.pull().then(()=>{LASTSYNC=Date.now();setSync('ok');msg('Данные обновлены с сервера','ok')}).catch(e=>{LASTERR=e;setSync('err');msg('Не удалось обновить: '+(e.message||e),'er')})}}
+  else if(a==='syncnow'){if(DIRTY.size)flush();else resync(true)}
   else if(a==='ssub'){const i=+t.dataset.i;SSUB[CAMPS[i].id]=t.dataset.v;renderSum(i)}
   else if(a==='sco'){const i=+t.dataset.i;SCO[CAMPS[i].id]=t.dataset.k;renderSum(i);const b=document.querySelector('#sumpg'+i+' .pvb');if(b)b.scrollIntoView({behavior:'smooth',block:'nearest'})}
   else if(a==='bk')backup();else if(a==='rs')$('#fr').click();else if(a==='rr')resetRef()
 });
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.f&&listsOff()){renderLists();render();return}
   if(t.dataset.l&&t.dataset.f){const x=LST(t.dataset.l)[+t.dataset.i];if(x){x[t.dataset.f]=t.value.trim();saveL(t.dataset.l)}return}
   if(/^cs\d$/.test(t.id)){const i=+t.id.slice(2);SCO[CAMPS[i].id]=t.value;renderSum(i);return}
   if(/^sm\d$/.test(t.id)){const i=+t.id.slice(2);SMS[CAMPS[i].id]=t.value;renderSum(i);return}
@@ -698,5 +714,5 @@ dz.addEventListener('drop',e=>load([...e.dataTransfer.files]));
 [['#dzm',f=>loadMeals(f)],['#dzb',f=>f[0]&&loadBD(f[0])],['#dzx',f=>loadAux(f)],['#dzr',f=>f[0]&&loadRepBD([f[0]])]].forEach(([id,fn])=>{const z=$(id);['dragover','dragenter'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.add('dr')}));['dragleave','drop'].forEach(v=>z.addEventListener(v,e=>{e.preventDefault();z.classList.remove('dr')}));z.addEventListener('drop',e=>fn([...e.dataTransfer.files]))});
 try{CUR=Math.min(+localStorage.getItem('camp')||0,CAMPS.length-1)}catch(e){}
 $('#camp').innerHTML=CAMPS.map((c,i)=>`<option value="${i}">${c.name}</option>`).join('');$('#camp').value=CUR;
-if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('online',()=>flush());window.addEventListener('offline',()=>setSync('off'))}
+if(typeof window!=='undefined'&&window.addEventListener){window.addEventListener('online',()=>{if(DIRTY.size)flush();else if(!SYNCED)resync()});window.addEventListener('offline',()=>setSync('off'))}
 render();init();
