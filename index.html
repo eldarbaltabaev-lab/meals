@@ -12,9 +12,9 @@
 <link rel="stylesheet" href="suite.css?v=6">
 </head><body>
 <suite-bar></suite-bar>
-<div id="lg" class="lg"><form class="lgc" id="lgf"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></div><h2>Вход в систему</h2><p class="mu">Введите email и пароль вашего городка</p>
+<div id="lg" class="lg"><form class="lgc" id="lgf" onsubmit="return false"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></div><h2>Вход в систему</h2><p class="mu">Введите email и пароль вашего городка</p>
 <input type="email" id="le" autocomplete="username" placeholder="Email" required><input type="password" id="lp" autocomplete="current-password" placeholder="Пароль" required>
-<button class="bt pr" id="lb" type="submit">Войти</button><div id="lerr" class="er" role="alert"></div></form></div>
+<button class="bt pr" id="lb" type="submit" disabled>Войти</button><div id="lerr" class="er" role="alert"></div></form></div>
 <header class="hd">
   <div class="hd-in">
     <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></span>
@@ -335,6 +335,7 @@ $('#lgf').addEventListener('submit',async e=>{e.preventDefault();er.textContent=
  try{await A.signInWithEmailAndPassword(auth,$('#le').value.trim(),$('#lp').value);$('#lp').value=''}
  catch(x){er.textContent=/invalid-credential|wrong-password|user-not-found|invalid-email/.test(x.code)?'Неверный email или пароль':/too-many/.test(x.code)?'Слишком много попыток, подожди немного':'Ошибка входа: '+(x.code||x.message)}
  $('#lb').disabled=false});
+$('#lb').disabled=false; /* вход готов: до этого нажатие «Войти» пропало бы без ответа */
 $('#lo').addEventListener('click',()=>{A.signOut(auth);window.onFB&&onFB({},[])});
 }catch(e){er.textContent='Не удалось загрузить Firebase (проверь интернет): '+(e.message||e)}
 </script>

@@ -298,6 +298,20 @@ const state = () => ({
       await p.bye();
     })(),
     (async () => {
+      // кнопка входа включается, когда вход готов; сводная скачивается в Excel библиотекой с самого сайта
+      const p = await enter({ acceptDownloads: true });
+      await p.setInputFiles('#fi', [R, P]);
+      await p.waitForSelector('#sum [data-a="sv"]');
+      await p.click('#sum [data-a="sv"]');
+      await p.waitForTimeout(400);
+      await p.click('[data-t="s0"]');
+      const [d] = await Promise.all([p.waitForEvent('download'), p.click('[data-a="xsum"]')]);
+      const wb = L.XL.read(require('fs').readFileSync(await d.path()), { type: 'buffer' });
+      t('сводная скачалась в Excel, листы не пустые', /\.xlsx$/.test(d.suggestedFilename()) && wb.SheetNames.length >= 1 && Object.keys(wb.Sheets[wb.SheetNames[0]]).length > 20, wb.SheetNames);
+      t('библиотеки грузятся с самого сайта', await p.evaluate(() => [...document.scripts].every((x) => !x.src || new URL(x.src).origin === location.origin)));
+      await p.bye();
+    })(),
+    (async () => {
       // телефон и переход к карточке
       const f = edit(R, (A) => {
         man(A).r[3] = null;
