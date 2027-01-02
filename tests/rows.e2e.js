@@ -299,6 +299,19 @@ const state = () => ({
     })(),
     (async () => {
       // кнопка входа включается, когда вход готов; сводная скачивается в Excel библиотекой с самого сайта
+      {
+        const c = await L.ctx(b),
+          q = await c.newPage();
+        let free;
+        const held = new Promise((r) => (free = r));
+        await c.route('**/firebase-auth.js', async (r) => (await held, r.fallback()));
+        await q.goto(s.url + '/meals/');
+        t('вход ещё грузится: кнопка так и говорит', (await q.isDisabled('#lb')) && (await q.textContent('#lb')) === 'Загружаю…', await q.textContent('#lb'));
+        free();
+        await q.waitForFunction(() => !document.querySelector('#lb').disabled);
+        t('вход готов: кнопка «Войти»', (await q.textContent('#lb')) === 'Войти');
+        await c.close();
+      }
       const p = await enter({ acceptDownloads: true });
       await p.setInputFiles('#fi', [R, P]);
       await p.waitForSelector('#sum [data-a="sv"]');
