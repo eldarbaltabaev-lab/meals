@@ -79,7 +79,10 @@ async function init(){
     if(o.dis)DIS=new Set(o.dis.list||[]);
     if(o.alias)ALI=new Set(o.alias.list||[]);
     if(o.exc)EXC.push(...(o.exc.list||[]));if(o.nores)NRES.push(...(o.nores.list||[]));
-    reidx();ready=true;render();loadSess()
+    /* вход мог успеть раньше, чем открылась память браузера. Тогда списки уже пришли с сервера и главнее копии из браузера: без этой строки
+       справочник становился исходным, и следующая правка записывала его на сервер поверх настоящего */
+    if(SET[cid()])activate(cid());
+    reidx();ready=true;render();renderLists();loadSess();loadDay()
   }catch(e){msg('Не удалось открыть хранилище браузера: '+(e.message||e),'er')}
 }
 
@@ -132,7 +135,7 @@ async function parse(f,full){
   if(full&&!rep)(ws['!merges']||[]).forEach(m=>{if(m.e.r>m.s.r&&m.s.c<=inm+c0&&m.e.c>=inm+c0)for(let q=m.s.r+1;q<=m.e.r;q++)under.add(q+1)});
   const second=(r,row)=>{const pv=persons[persons.length-1],os=String(r[io]??'').trim(),cs=String(r[ic]??'').trim();
     if(!full||rep||!cs||!pv||!pv.nm||pv.r!==row-1||String(r[inm]??'').trim()||/^(grand )?total$/i.test(os)||!(!os||under.has(row)||(loose(os)===loose(pv.o)&&cs!==pv.c.trim())))return r;
-    const q=[...r],nd=q[id]==null||String(q[id]).trim()==='';q[inm]=pv.rn??pv.nm;if(!os)q[io]=pv.o;if(nd)q[id]=pv.dt||null;q.hard=!os||nd;
+    const q=[...r],nd=q[id]==null||String(q[id]).trim()==='';q[inm]=pv.rn??pv.nm;if(!os)q[io]=pv.o;if(nd)q[id]=pv.dt||null;q.hard=F.some(k=>num(r,k)>0)&&(!os||(nd&&!!pv.dt));
     if((iso(q[id])||'')===pv.dt&&cs!==pv.c.trim())q.up=pv.up||pv.r;q.own=!under.has(row);return q};
   const mcols=F.flatMap(k=>cols(k).map(i=>[k,i])).sort((a,b)=>a[1]-b[1]);
   for(let i=h+1;i<A.length;i++){const row=i+r0,r=second(A[i],row),o=r[io],nmv=String(r[inm]??'').trim(),os=o==null?'':String(o).trim(),hasD=r[id]!=null&&String(r[id]).trim()!=='';
@@ -217,7 +220,7 @@ async function loadDay(){if(!dayOn()||FL.R.length||FL.P.length)return;
   }catch(e){msg('Не удалось восстановить файлы на вкладке «Проверка»: '+(e.message||e),'er')}}
 /* эффект стиля после удачного действия (штамп, чайки или звёзды) приходит из /common/fx.js; без него ничего не происходит */
 const cheer=t=>{try{window.SUITE&&SUITE.cheer&&SUITE.cheer(t)}catch(e){}};
-function dropDay(){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL='';RBD=null;RAUX=[];RSTEP=1;repClear()}
+function dropDay(){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL='';RBD=null;RAUX=[];RSTEP=1;SRC.clear();repClear()}
 /* выход из аккаунта: файлы этой вкладки браузера стираются и из памяти браузера */
 async function wipeDay(){try{for(const x in await IDB.all())if(x.startsWith('day:')&&x.endsWith(':'+DAYID))await IDB.del(x)}
   catch(e){msg('Не удалось стереть файлы дня из памяти браузера: '+(e.message||e),'er')}}
@@ -303,7 +306,7 @@ function render(){
   const dp=dpv.filter(([,m])=>inD(m.dt)),hid=dpa.length-dpv.length,
     cell=(m,k)=>{const x=m.R[k],y=m.P[k];return x+y>1?`<td class="bad">${R?`Record ${x}`:''}${R&&P?' + ':''}${P?`Report ${y}`:''} = ${x+y}</td>`:'<td></td>'};
   cards.push(['ck3',dp.length?'er':'ok','Больше одного приёма пищи','Record и Report складываются, стейк считается как ужин. Если это тёзки — жми «Устранено»',dp.length,'чел.',
-    (dp.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>В Record (компания · кост-код)</th>${NP?'':'<th>В Report (компания · кост-код)</th>'}<th>Завтрак</th><th>Take away</th><th>Обед</th><th>Ужин</th><th></th></tr>${dp.map(([k,m])=>`<tr><td>${esc(m.nm)}</td><td>${m.dt?dmy(m.dt):'—'}</td><td>${where('R',m.pk+'@'+m.dt,m.dt)}</td>${NP?'':`<td>${where('P',m.pk+'@'+m.dt,m.dt)}</td>`}${['b','t','l','d'].map(k=>cell(m,k)).join('')}<td><button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(k,m))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button></td></tr>`).join('')}</table></div>`:'')+(hid?`<div class="note">Скрыто как «разные люди»: <b>${hid}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Больше одного приёма']);
+    (dp.length?`<div class="sc"><table><tr><th>Человек</th>${NP?'<th></th>':''}<th>Дата</th><th>В Record (компания · кост-код)</th>${NP?'':'<th>В Report (компания · кост-код)</th>'}<th>Завтрак</th><th>Take away</th><th>Обед</th><th>Ужин</th>${NP?'':'<th></th>'}</tr>${dp.map(([k,m])=>{const bt=`<td><button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(k,m))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button></td>`;return`<tr><td>${esc(m.nm)}</td>${NP?bt:''}<td>${m.dt?dmy(m.dt):'—'}</td><td>${where('R',m.pk+'@'+m.dt,m.dt)}</td>${NP?'':`<td>${where('P',m.pk+'@'+m.dt,m.dt)}</td>`}${['b','t','l','d'].map(k=>cell(m,k)).join('')}${NP?'':bt}</tr>`}).join('')}</table></div>`:'')+(hid?`<div class="note">Скрыто как «разные люди»: <b>${hid}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Больше одного приёма']);
   /* 5. два кост-кода у одного человека за день. В обычной проверке карточка появляется, только когда во второй строке под именем нет ещё и
      компании или даты: такой день и раньше не сохранялся. Отметка «Устранено» у карточки своя (приставка 2c|): на «Больше одного приёма» не влияет */
   const T2={},dk5=y=>'2c|'+dk(y,mc[y]);R&&R.persons.forEach(p=>{const y=p.k+'@'+p.dt;(T2[y]||(T2[y]=[])).push(p)});
@@ -343,14 +346,14 @@ function render(){
   else if(!MULTI&&R&&P&&R.dates.length===1&&P.dates.length===1&&R.dates[0]!==P.dates[0])wl(`Файлы за разные дни: Record за ${dmy(R.dates[0])}, Report за ${dmy(P.dates[0])}`,'','D');
   else if(REP&&OKS.length>1)wl(`Готовый отчёт собирается за один день, а в файлах несколько. ${fs.map(x=>`${LBL[x.kind]}: ${byD(x)}`).join('; ')}`);
   else if(!MULTI&&OKS.length>1)wl(`Нужен один день, а в файлах несколько. ${fs.map(x=>`${LBL[x.kind]}: ${byD(x)}`).join('; ')}${fs.some(x=>x.dates.length>1&&!x.odd)?'. Несколько дней сохраняются в режиме «Несколько дней»':''}`);
-  RE.slice(0,5).forEach(x=>wl(rowT(x),'ck4',x.k));if(RE.length>5)wl(`Ещё строк с ошибкой: ${RE.length-5}`,'ck4');
+  RE.slice(0,5).forEach(x=>wl(rowT(x),'ck4',x.k));if(RE.length>5)wl(`Ещё строк с ошибкой: ${RE.length-5}`,'ck4',new Set(RE.slice(5).map(x=>x.k)));
   if(!MULTI&&!REP&&CAMPS[CUR].id!=='turan'&&ds('nl')>0)wl('В файлах есть ночной обед: он ведётся только в сводной Turan (выберите городок Turan)');
   {/* расхождение компании уже объясняет расхождение Grand Total: второй раз его не пишем */
-    const IS=fs.flatMap(x=>{const c=x.iss.filter(t=>!/^(\[.*?\] )?Grand Total/.test(t));return(c.length?c:x.iss).map(t=>[LBL[x.kind]+'. '+t,x.kind])});IS.slice(0,4).forEach(([t,k])=>wl(esc(t),'ck4',k));if(IS.length>4)wl(`Ещё расхождений в итогах файлов: ${IS.length-4}`,'ck4');
+    const IS=fs.flatMap(x=>{const c=x.iss.filter(t=>!/^(\[.*?\] )?Grand Total/.test(t));return(c.length?c:x.iss).map(t=>[LBL[x.kind]+'. '+t,x.kind])});IS.slice(0,4).forEach(([t,k])=>wl(esc(t),'ck4',k));if(IS.length>4)wl(`Ещё расхождений в итогах файлов: ${IS.length-4}`,'ck4',new Set(IS.slice(4).map(x=>x[1])));
     if(BD.length&&!IS.length&&!RE.length)wl('Итоги не сходятся. '+BD.map(([k,n])=>diff(n,ds(k),gs(k))).join('; '),'ck4')}
   if(gl.length)wl(`Кост-коды и компании не из справочника: ${np} чел.`,'ck1');if(cf.length)wl(`Takeaway и завтрак у одного человека: ${cf.length}`,'ck2',WHO.ck2);if(dp.length)wl(`Больше одного приёма: ${dp.length} чел.`,'ck3',WHO.ck3);if(t2.length)wl(`Два кост-кода у одного человека: ${t2.length} чел.`,'ck5');
   if(REP&&!R)wl('Загрузите выгрузку Record');
-  if(REP&&R&&OKS.length===1&&!R.src)wl('Этот Record загружен до обновления сайта','','L');
+  if(REP&&R&&OKS.length===1&&R.dates.length===1&&!R.src)wl('Этот Record загружен до обновления сайта','','L');
   if(REP&&R&&!R.act.some(([k])=>k==='n'))wl('В выгрузке нет столбца Nb Meals: выгрузите файл заново');
   const why=WL.length||(!MULTI&&(ER||BD.length))?'Пока нельзя сохранить'+(WL.length>1?`, причин: ${WL.length}`:''):'';
   /* режим «Несколько дней»: какие дни можно сохранить */
@@ -375,7 +378,7 @@ function render(){
     <div class="sc"><table><tr><th></th>${cl.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Всего приёмов</th></tr>${row('Record',R&&(k=>gv(R,k)),'r')}${row('Report',P&&(k=>gv(P,k)),'p')}${row('Всего',k=>gv(R,k)+gv(P,k),'tt')}${PD?`<tr class="pd"><td>Посчитано по людям</td>${cl.map(([k])=>`<td class="n ${pp(k)!==gv(R,k)+gv(P,k)?'bad':''}">${pp(k)}</td>`).join('')}<td class="n"><b>${cl.reduce((a,[k])=>a+pp(k),0)}</b></td></tr>`:''}</table></div>
     ${REP?repBar(WL,why,R):!OKS.length?'':MULTI?saveBar:`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>${WL.length?`<ul class="rl whyl">${WL.map(x=>`<li>${x.t}${x.go?` <button class="lnk" data-go="${x.go}">Показать</button>`:''}</li>`).join('')}</ul>`:''}`}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!REP&&(!R||!P)?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
   $('#res').innerHTML=h+strip+`<div class="tiles">${tl}</div>`+cards.map(c=>ck(c[0],c[1],c[2],c[3],c[4],c[5],c[6]+(REP&&c[1]==='er'?repHint(c[0],WHO[c[0]]||new Set('R')):''))).join('')+sumry;fx(fs,ER);
-  REPWHY=why;drawRep()
+  REPWHY=why;if(!why&&RNOTE&&RNOTE.at==='top')rnote();drawRep()
 }
 
 /* ---------- копия / сброс справочника ---------- */
@@ -621,8 +624,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a
   else if(a==='rback'){RSTEP=1;rnote();drawRep();saveDay();$('#rsteps').scrollIntoView({block:'start'})}
   else if(a==='rpick')$('#frb').click();
   else if(a==='rpickx')$('#frx').click();
-  else if(a==='rtake'){if(BD){RBD=BD;RAUX=[...AUX];saveDay()}drawRep()}
-  else if(a==='rdelp'){FL.P=[];rebuildFiles();msg('Report убран');render();saveDay()}
+  else if(a==='rtake'){if(BD){RBD=BD;RAUX=[...AUX];rnote();saveDay()}drawRep()}
+  else if(a==='rdelp'){FL.P=[];rebuildFiles();rnote();msg('Report убран');render();saveDay();const b=$('#rend [data-a=rxl]')||$('#sum .bt.pr');if(b)b.focus({preventScroll:true})}
   else if(a==='rdelx'){RAUX.splice(+t.dataset.i,1);drawRep();saveDay()}
   else if(a==='rxl')repExcel(t);
   else if(a==='mode'){const m=t.dataset.v==='multi';

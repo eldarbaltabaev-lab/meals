@@ -311,4 +311,5 @@ button.hchip{cursor:pointer;transition:background .15s,border-color .15s}button.
 .note.okn{border-left-color:var(--ok);background:var(--oks);margin-top:12px}
 #p-c[data-job=rep] .tiles{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 #p-c[data-job=rep] .sc code{white-space:nowrap}
+#rep2 .note[role=alert]{scroll-margin:150px 0 14px}
 #rwho .tag{margin-right:4px}

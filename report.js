@@ -21,6 +21,9 @@ function repSource(A,h,ix,meals,bytes){
 /* сообщение рядом с кнопкой, а не вверху страницы: at — top (под шагами), bd (под Breakdown), end (у кнопки «Скачать») */
 const rnote=(at,t,c='er')=>{RNOTE=t?{at,t,c}:null},noteH=(...at)=>RNOTE&&at.includes(RNOTE.at)?`<div class="note ${RNOTE.c}" role="alert">${esc(RNOTE.t)}</div>`:'';
 
+/* на телефоне сообщение может оказаться за краем: подвигаем страницу, только если его не видно */
+const showNote=()=>{const n=document.querySelector('#rep2 .note[role=alert]');if(n)n.scrollIntoView({block:'nearest'})};
+
 /* ---------- переключатель «Проверить день / Собрать готовый отчёт» ---------- */
 function setJob(rep){
   if(rep===REP)return;
@@ -29,7 +32,7 @@ function setJob(rep){
     FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1);rebuildFiles()}
   REP=rep;RSTEP=1;DAYSEL='';RNOTE=null;
   try{localStorage.setItem('meals-report',rep?'1':'0');MULTI=!rep&&localStorage.getItem('multi')==='1'}catch(e){MULTI=false}
-  msg('');render();saveDay()
+  msg('');render();if(FL.R.length||FL.P.length)saveDay()       /* файлов на экране нет: копию в памяти браузера не трогаем */
 }
 
 /* ---------- шаг 1: подсказки под карточками и кнопка внизу ---------- */
@@ -66,10 +69,10 @@ async function loadRepBD(files,aux){
   for(const f of files){try{const X=await readBD(f);if(aux){RAUX=RAUX.filter(a=>a.name!==X.name);RAUX.push(X)}else RBD=X}
     catch(e){
       /* сюда по ошибке положили исправленный Record или Report: принимаем его как файл питания и говорим об этом */
-      let o=null;if(!aux)try{o=await parse(f,true)}catch(x){}
-      if(o){await load([f]);if(RSTEP===2&&!RNOTE)rnote('bd',`«${f.name}» — это ${LBL[o.kind]}, а не Breakdown. Он заменил прежний ${LBL[o.kind]}.`,'wr');drawRep();return}
+      let o=null;if(!aux&&/не найдена строка заголовков/.test(e.message||''))try{o=await parse(f,true)}catch(x){}
+      if(o){await load([f]);if(RSTEP===2&&!RNOTE)rnote('bd',`«${f.name}» — это ${LBL[o.kind]}, а не Breakdown. Он заменил прежний ${LBL[o.kind]}.`,'wr');drawRep();showNote();return}
       er.push(`${f.name}: ${e.message||e}`)}}
-  if(er.length)rnote('bd','Breakdown не прочитан. '+er.join(' | '));msg('');drawRep();saveDay()}
+  if(er.length)rnote('bd','Breakdown не прочитан. '+er.join(' | '));msg('');drawRep();showNote();saveDay()}
 const rck=(id,st,title,sub,n,unit,body)=>`<section class="ck ${st}" id="${id}"><header><div class="ct"><h2>${title}</h2><p>${sub}</p></div>${n?`<span class="cn"><b>${n}</b>${unit}</span>`:'<span class="cn ok">нет</span>'}</header>${n?body:''}</section>`;
 function repNf(r){
   /* скорее всего опечатка: такого имени в питании нет, и оно отличается на одну букву, на лишнее слово или записано в той же компании.
@@ -145,7 +148,7 @@ async function repSame(R,buf,name){
   COLS.forEach(([k,n])=>{if((N.gt[k]||0)!==(R.gt[k]||0)&&er.length<8)er.push(`${n}: ${N.gt[k]||0}, в выгрузке ${R.gt[k]||0}`)});
   N.iss.slice(0,3).forEach(x=>er.push(x));return er}
 async function repExcel(btn){
-  const R=FILES.R;if(!R)return;const no=(t,c)=>{RDONE=null;rnote('end',t,c);drawRep()};rnote();
+  const R=FILES.R;if(!R)return;const no=(t,c)=>{RDONE=null;rnote('end',t,c);drawRep();showNote();const b=$('#rend [data-a=rxl]');if(b){b.disabled=false;b.focus({preventScroll:true})}};rnote();
   if(!window.ExcelJS)return no('Библиотека ExcelJS не загрузилась. Проверьте интернет и обновите страницу');
   if(!R.src)return no('Этот Record загружен до обновления сайта. Загрузите его ещё раз, и файл соберётся','wr');
   btn.disabled=true;
@@ -156,5 +159,5 @@ async function repExcel(btn){
     msg('');drawRep();$('#rend [data-a=rxl]').focus({preventScroll:true});cheer('Отчёт готов')
   }catch(e){no('Не удалось собрать файл: '+(e.message||e))}finally{btn.disabled=false}}
 /* переключатель с клавиатуры: стрелки меняют режим, Tab заходит в него один раз */
-document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[data-a="job"]');if(!b||!/^Arrow/.test(e.key))return;
+document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[data-a="job"]');if(!b||!/^Arrow/.test(e.key)||e.altKey||e.ctrlKey||e.metaKey)return;
   e.preventDefault();const o=[...document.querySelectorAll('[data-a="job"]')].find(x=>x!==b);o.click();$('#p-c [data-a="job"][aria-checked="true"]').focus()});

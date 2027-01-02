@@ -88,11 +88,26 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const s = await L.serve(L.NEW),
     b = await L.launch(),
     er = [];
-  const enter = async (timezoneId = 'UTC', width = 1366) => {
+  const enter = async (timezoneId = 'UTC', width = 1366, slow = 0) => {
     const c = await L.ctx(b, { viewport: { width, height: 900 }, acceptDownloads: true, timezoneId }),
       p = await c.newPage();
     p.setDefaultTimeout(15000);
     await p.addInitScript(([d]) => localStorage.getItem('demo-db') || localStorage.setItem('demo-db', d), [L.refDb]);
+    /* slow: память браузера открывается с задержкой, уже после входа */
+    if (slow)
+      await p.addInitScript((ms) => {
+        const open = indexedDB.open.bind(indexedDB);
+        IDBFactory.prototype.open = (...a) => {
+          const o = {};
+          setTimeout(() => {
+            const r = open(...a);
+            r.onupgradeneeded = () => ((o.result = r.result), o.onupgradeneeded && o.onupgradeneeded());
+            r.onsuccess = () => ((o.result = r.result), o.onsuccess && o.onsuccess());
+            r.onerror = () => ((o.error = r.error), o.onerror && o.onerror());
+          }, ms);
+          return o;
+        };
+      }, slow);
     await p.goto(s.url + '/meals/');
     await p.fill('#le', L.mail.perm);
     await p.fill('#lp', 'x');
@@ -273,12 +288,19 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         q = await p.st();
         t('в новом файле ошибка: вернулись к первому шагу и сказали об этом', q.one && !q.two && q.on === '1' && /В новом файле есть ошибки/.test(q.top), q);
         await p.up(await raw(TEAM()));
+        t('ошибок больше нет: предупреждение над шагом ушло', !(await p.st()).top, (await p.st()).top);
         await p.click('[data-a=rnext]');
         t('Breakdown загружать заново не нужно', (await p.st()).secs.length >= 3);
         await p.up(brk(HOME(), 1), '#frb');
         t('Breakdown не за тот период: предупредили', /В этом Breakdown нет 17\.12\.2026/.test(await p.txt('#rres')));
         await p.up(X('not.xlsx', L.XL.write({ SheetNames: ['a'], Sheets: { a: L.XL.utils.aoa_to_sheet([['x']]) } }, { type: 'array', bookType: 'xlsx' })), '#frb');
         t('чужой файл вместо Breakdown: причина названа, прежний остался', /^Breakdown не прочитан\. not\.xlsx/.test((await p.st()).res) && (await p.st()).secs.length >= 3);
+        /* Breakdown с датами другого вида: причина своя, за Report его не принимаем */
+        const odd = L.XL.utils.book_new();
+        L.XL.utils.book_append_sheet(odd, L.XL.utils.aoa_to_sheet([['Breakdown by Company'], ['Organization', 'People Full Name', 'Cost Code', '15 дек'], [A, 'Aidar Testov', CA, 1]]), 'B');
+        await p.up(X('odd.xlsx', L.XL.write(odd, { type: 'array', bookType: 'xlsx' })), '#frb');
+        q = await p.st();
+        t('Breakdown с испорченной шапкой: названа причина, остаёмся на сверке', /Breakdown не прочитан\. odd\.xlsx: .*даты/.test(q.res) && q.two && !(await p.evaluate(() => window.eval('FL').P.length)), q.res.slice(0, 200));
         /* Breakdown из вкладки «Сверка» */
         await p.setInputFiles('#fbd', brk(HOME(), 14));
         await p.waitForFunction(() => window.eval('BD'));
@@ -286,7 +308,7 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         await p.click('[data-t=c]');
         const rt = await p.locator('#rtake').isVisible();
         await p.click('#rtake');
-        t('Breakdown берётся из вкладки «Сверка» одной кнопкой', rt && /Breakdown 14\.xlsx/.test(await p.txt('#rbi')) && !(await p.locator('#rtake').isVisible()));
+        t('Breakdown берётся из вкладки «Сверка» одной кнопкой, старое сообщение ушло', rt && !/не прочитан/.test((await p.st()).res) && /Breakdown 14\.xlsx/.test(await p.txt('#rbi')) && !(await p.locator('#rtake').isVisible()));
         await p.bye();
       },
       async () => {
@@ -372,6 +394,55 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         await p.click('[data-a=job][data-v=day]');
         await p.up(await raw([...TEAM(), ['', A, CA, 1, 0, 0, 0], ['', A, '03-1-02-00005-26', 0, 1, 0, 0]]));
         t('обычная проверка: строки без имени подряд день не останавливают', !(await p.st()).tiles.ck5 && !(await p.evaluate(() => document.querySelector('[data-a=sv]').disabled)), await p.st());
+        await p.bye();
+      },
+      async () => {
+        /* память браузера открылась позже входа: файлы дня на месте, переключатель их не стирает */
+        const p = await enter('UTC', 1366, 900);
+        await p.waitForFunction(() => window.eval('ready'));
+        await p.up(await raw(TEAM()));
+        await p.waitForTimeout(200);
+        await p.reload();
+        await p.waitForFunction(() => window.eval('typeof FB!=="undefined"&&FB.user') && !document.querySelector('#lg').getClientRects().length);
+        await p.click('[data-a=job][data-v=rep]');
+        await p.waitForFunction(() => window.eval('FL').R.length, null, { timeout: 5000 }).catch(() => {});
+        await p.waitForTimeout(200);
+        t('медленная память браузера: файлы дня вернулись', (await p.evaluate(() => window.eval('FL').R.length)) === 1 && (await p.evaluate(async () => Object.keys(await window.eval('IDB').all()).filter((k) => k.startsWith('day:')).length)) === 1);
+        t('медленная память браузера: справочник с сервера не заменился исходным', (await p.evaluate(() => window.eval('ref').map((x) => x.o).sort().join())) === [B, A].join(), await p.evaluate(() => window.eval('ref').length));
+        /* обычная проверка: под человеком строка без имени, та же компания, другой код */
+        await p.click('[data-a=job][data-v=day]');
+        await p.evaluate(() => (window.eval('ref').push({ o: 'TOO PRIMER SERVICE', c: '03-1-02-00005-26' }), window.eval('saveRef')()));
+        const two = (m) => raw(change(TEAM(), 'Daulet Obraztsov', (x) => [...x, { c: '03-1-02-00005-26', m, how: 'name' }]));
+        await p.up(await two([0, 1, 0, 0]));
+        let q = await p.st();
+        t('обычная проверка: второй кост-код с другим приёмом день не останавливает', !q.tiles.ck5 && !(await p.evaluate(() => document.querySelector('[data-a=sv]').disabled)), q);
+        await p.up(await two([0, 0, 1, 0]));
+        q = await p.st();
+        t('обычная проверка: ужин в обеих строках — больше одного приёма', q.tiles.ck3 === '1 чел.' && /Daulet Obraztsov/.test(await p.txt('#ck3')), q);
+        /* все столбцы приёмов доходят до готового файла */
+        await p.click('[data-a=job][data-v=rep]');
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load((await raw(TEAM())).buffer);
+        const w = wb.worksheets[0];
+        ['9 - PACKED MEALS', '7 - STEAK', '4 - NIGHT LUNCH'].forEach((h, i) => {
+          const c = ['R', 'S', 'T'][i];
+          w.getCell(c + 10).value = h;
+          for (let r = 11; r <= 18; r++) w.getCell(c + r).value = 0;
+          [11, 14, 18].forEach((r) => ((w.getCell(c + r).value = 1), (w.getCell('J' + r).value += 1)));
+        });
+        await p.up(X('Details.xlsx', await wb.xlsx.writeBuffer()));
+        t('стейк вместе с ужином — больше одного приёма', (await p.st()).tiles.ck3 === '1 чел.', (await p.st()).tiles);
+        w.getCell('P11').value = 0;
+        w.getCell('J11').value -= 1;
+        [14, 18].forEach((r) => ((w.getCell('P' + r).value -= 1), (w.getCell('J' + r).value -= 1)));
+        await p.up(X('Details.xlsx', await wb.xlsx.writeBuffer()));
+        await p.click('[data-a=rnext]');
+        await p.up(brk(HOME(), 15), '#frb');
+        const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=rxl]')]);
+        const o = new ExcelJS.Workbook();
+        await o.xlsx.load(require('fs').readFileSync(await dl.path()));
+        const V = (r) => o.worksheets[0].getRow(r).values.slice(5).join('|');
+        t('packed, стейк и ночной обед есть в готовом файле', V(10) === 'Nb Meals|1 - BREAKFAST|5 - BREAKFAST (TAKE AWAY)|2 - LUNCH|3 - DINNER|9 - PACKED MEALS|7 - STEAK|4 - NIGHT LUNCH' && V(11) === '5|1|0|1|0|1|1|1', [V(10), V(11)]);
         await p.bye();
       },
     ].map((f) => f().catch((e) => t('сценарий упал: ' + e.message.slice(0, 300), false))),
