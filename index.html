@@ -8,8 +8,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
-<link rel="stylesheet" href="suite.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="suite.css?v=8">
 </head><body>
 <suite-bar></suite-bar>
 <div id="lg" class="lg"><form class="lgc" id="lgf" onsubmit="return false"><div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg></div><h2>Вход в систему</h2><p class="mu">Введите email и пароль вашего городка</p>
@@ -27,13 +27,23 @@
 <div id="msg" role="status"></div>
 
 <section id="p-c">
-<div class="pagehead"><h2>Проверка файлов за день</h2><p>Загрузите файлы Record и Report за один день, за несколько дней сразу или Record за весь месяц. Сайт найдёт ошибки, подскажет, что исправить, и поможет сохранить итоги дня в сводную.</p></div>
-<ol class="stepper"><li><b>1</b><div><h3>Загрузите файлы</h3><p>Перетащите Record и Report в рамку ниже</p></div></li><li><b>2</b><div><h3>Разберите замечания</h3><p>Красные плитки показывают, что исправить</p></div></li><li><b>3</b><div><h3>Сохраните день</h3><p>Кнопка внизу, в блоке «Итоги»</p></div></li></ol>
-<div class="bar"><label class="mu">Городок для сохранения&nbsp;<select id="camp"></select></label></div>
-<div class="modebar"><span class="mu"><b>Режим загрузки</b></span><div class="subnav" role="radiogroup" aria-label="Режим загрузки"><button type="button" role="radio" data-a="mode" data-v="one" class="on" aria-checked="true">Один день</button><button type="button" role="radio" data-a="mode" data-v="multi" aria-checked="false">Несколько дней</button></div><span class="mu" id="modehint"></span></div>
+<div class="pagehead"><h2>Проверка файлов за день</h2><p class="only-day">Загрузите файлы Record и Report за один день, за несколько дней сразу или Record за весь месяц. Сайт найдёт ошибки, подскажет, что исправить, и поможет сохранить итоги дня в сводную.</p><p class="only-rep">Загрузите выгрузку Record за день. Сайт покажет ошибки, сверит людей с Breakdown и соберёт готовый файл Excel, который совпадает с выгрузкой.</p></div>
+<div class="jobs" role="radiogroup" aria-label="Что нужно сделать">
+  <button type="button" class="job on" role="radio" aria-checked="true" data-a="job" data-v="day"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span><b>Проверить день</b><i>Найти ошибки и сохранить итоги в сводную</i></span></button>
+  <button type="button" class="job" role="radio" aria-checked="false" data-a="job" data-v="rep"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6"/><path d="m9 14 3 3 3-3"/></svg><span><b>Собрать готовый отчёт</b><i>Проверить Record, сверить с Breakdown и скачать Excel</i></span></button>
+</div>
+<ol class="stepper only-rep" id="rsteps"><li><b>1</b><div><h3>Record без ошибок</h3><p>Загрузите выгрузку, исправьте найденное в сайте Record</p></div></li><li><b>2</b><div><h3>Сверка с Breakdown</h3><p>Record переходит сюда сам, нужен только Breakdown</p></div></li><li><b>3</b><div><h3>Готовый Excel</h3><p>Совпадает с выгрузкой до последней цифры</p></div></li></ol>
+<ol class="stepper only-day"><li><b>1</b><div><h3>Загрузите файлы</h3><p>Перетащите Record и Report в рамку ниже</p></div></li><li><b>2</b><div><h3>Разберите замечания</h3><p>Красные плитки показывают, что исправить</p></div></li><li><b>3</b><div><h3>Сохраните день</h3><p>Кнопка внизу, в блоке «Итоги»</p></div></li></ol>
+<div class="bar"><label class="mu">Городок<span class="only-day"> для сохранения</span>&nbsp;<select id="camp"></select></label></div>
+<div class="modebar only-day"><span class="mu"><b>Режим загрузки</b></span><div class="subnav" role="radiogroup" aria-label="Режим загрузки"><button type="button" role="radio" data-a="mode" data-v="one" class="on" aria-checked="true">Один день</button><button type="button" role="radio" data-a="mode" data-v="multi" aria-checked="false">Несколько дней</button></div><span class="mu" id="modehint"></span></div>
 <div class="dz" id="dz">
   <svg class="dzico" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/></svg>
-  <div class="dz-t">
+  <div class="dz-t only-rep">
+    <h2>Перетащите выгрузку Record</h2>
+    <p>Файл Details с сайта Record (Workforce Management) за один день, таким, как он скачался. Править его в Excel не нужно.</p>
+    <p class="mu">Исправили ошибки в сайте Record: выгрузите файл заново и загрузите сюда, новый заменит прежний. Файлы читаются в браузере и никуда не отправляются.</p>
+  </div>
+  <div class="dz-t only-day">
     <h2>Перетащите файлы Record и Report</h2>
     <p>Meals Sheet Record и Meals report by company. Тип файла определяется сам, проверка запускается сразу. Можно загрузить <b>только Record</b>, в том числе месячный (Details за весь период): тогда проверка идёт по каждому дню отдельно.</p>
     <p class="mu">Файлы читаются в браузере и никуда не отправляются. В режиме «Один день» новый файл того же типа заменяет прежний, в режиме «Несколько дней» файлы накапливаются.</p>
@@ -42,6 +52,15 @@
   <input type="file" id="fi" multiple accept=".xlsx,.xls" class="hid">
 </div>
 <div id="res"></div>
+<div id="rep2" class="hid">
+<div class="bar"><button class="bt" data-a="rback">← К проверке Record</button><span class="mu" id="rwho"></span></div>
+<div class="dz" id="dzr">
+  <div class="dz-t"><h2>Breakdown (проживание)</h2><p>Файл Breakdown by Company с отметками 1 по дням. Record уже здесь, загружать его снова не нужно.</p><p class="st" id="rbi">Файл ещё не загружен</p><div class="chips" id="rxi"></div></div>
+  <div class="dz-b"><button class="bt pr" data-a="rpick">Выбрать Breakdown</button><button class="bt hid" data-a="rtake" id="rtake">Взять из вкладки «Сверка»</button><button class="bt" data-a="rpickx" title="Необязательно: для тех, кто живёт в другом городке, а питается у нас">Добавить Breakdown другого ВГ</button></div>
+  <input type="file" id="frb" accept=".xlsx,.xls" class="hid"><input type="file" id="frx" multiple accept=".xlsx,.xls" class="hid">
+</div>
+<div id="rres"></div>
+</div>
 </section>
 
 <section id="p-s0" class="hid"><div class="pagehead"><h2>Сводная Permanent</h2><p>Итоги питания по дням месяца для городка Permanent. Выберите месяц. Дни появляются здесь после того, как вы сохраните их на вкладке «Проверка».</p></div><div class="bar"><label class="mu">Месяц&nbsp;<input type="month" id="sm0"></label></div><div id="sumpg0"></div></section>
@@ -93,10 +112,11 @@
 <section id="p-h" class="hid help">
 <div class="card hp-hero"><h2>Справка</h2>
 <p>Приложение проверяет ежедневные отчёты по питанию (Record и Report), сверяет их с проживанием (Breakdown) за месяц и складывает итоги каждого дня в сводную таблицу городка. Здесь описано всё: что делает каждая вкладка, по каким правилам идёт проверка, где хранятся данные и что делать, если что-то пошло не так.</p>
-<div class="hp-nav"><button data-go="h-start">Быстрый старт</button><button data-go="h-map">Карта вкладок</button><button data-go="h-check">Проверка</button><button data-go="h-recon">Сверка</button><button data-go="h-lists">Исключения и списки</button><button data-go="h-ref">Справочник</button><button data-go="h-sum">Сводные</button><button data-go="h-camps">Городки</button><button data-go="h-server">Сервер и данные</button><button data-go="h-files">Форматы файлов</button><button data-go="h-gloss">Словарь</button><button data-go="h-tips">Чек-листы</button><button data-go="h-faq">Вопросы</button><button data-go="h-trouble">Если что-то не так</button></div>
-<div class="hp-new"><b>Что нового.</b> Сайт сам показывает, где в файле ошибка: сразу под файлами названы строка в Excel, человек, что не так и что вписать. У кнопки «Сохранить в сводную» перечислены все причины, у каждой есть «Показать». Рядом с именем файла видно, когда он сохранён и загружен. Если файл исправили в Excel уже после загрузки, сайт попросит загрузить его снова. </div>
-<div class="hp-new"><b>Недавно.</b> Сверху общая строка: «Главная», «Генерация Меню», «Подсчёт заявок на питание» и этот сайт. Там же выбор стиля (Строгий, Море, Аврора) и светлая или тёмная тема, выбор действует на всех сайтах. У каждого стиля свои лёгкие эффекты, их можно выключить в списке стилей. Файлы на вкладке «Проверка» больше не пропадают при переходе на другой сайт. </div>
-<div class="hp-new"><b>Раньше.</b> Кнопка «В исключения» появилась у замечаний «Имя записано иначе» и «Компания не совпадает», а не только у кост-кода. Справочник, исключения, не проживающие, пары «считать одинаковыми» и отметки «Устранено» теперь хранятся на сервере, <b>отдельно для каждого городка</b>. В шапке появился индикатор сохранения и плашка с названием городка.</div></div>
+<div class="hp-nav"><button data-go="h-start">Быстрый старт</button><button data-go="h-map">Карта вкладок</button><button data-go="h-check">Проверка</button><button data-go="h-rep">Готовый отчёт</button><button data-go="h-recon">Сверка</button><button data-go="h-lists">Исключения и списки</button><button data-go="h-ref">Справочник</button><button data-go="h-sum">Сводные</button><button data-go="h-camps">Городки</button><button data-go="h-server">Сервер и данные</button><button data-go="h-files">Форматы файлов</button><button data-go="h-gloss">Словарь</button><button data-go="h-tips">Чек-листы</button><button data-go="h-faq">Вопросы</button><button data-go="h-trouble">Если что-то не так</button></div>
+<div class="hp-new"><b>Что нового.</b> На вкладке «Проверка» сверху появился выбор: «Проверить день» работает как раньше, а «Собрать готовый отчёт» ведёт по шагам от выгрузки Record до готового файла Excel. Сайт покажет ошибки количества, кост-кодов и компаний, сверит людей с Breakdown и отдаст файл, который совпадает с выгрузкой. <button class="lnk" data-go="h-rep">Подробнее</button></div>
+<div class="hp-new"><b>Недавно.</b> Сайт сам показывает, где в файле ошибка: сразу под файлами названы строка в Excel, человек, что не так и что вписать. У кнопки «Сохранить в сводную» перечислены все причины, у каждой есть «Показать». Рядом с именем файла видно, когда он сохранён и загружен. Если файл исправили в Excel уже после загрузки, сайт попросит загрузить его снова. </div>
+<div class="hp-new"><b>Раньше.</b> Сверху общая строка: «Главная», «Генерация Меню», «Подсчёт заявок на питание» и этот сайт. Там же выбор стиля (Строгий, Море, Аврора) и светлая или тёмная тема, выбор действует на всех сайтах. У каждого стиля свои лёгкие эффекты, их можно выключить в списке стилей. Файлы на вкладке «Проверка» больше не пропадают при переходе на другой сайт. </div>
+<div class="hp-new"><b>Ещё раньше.</b> Кнопка «В исключения» появилась у замечаний «Имя записано иначе» и «Компания не совпадает», а не только у кост-кода. Справочник, исключения, не проживающие, пары «считать одинаковыми» и отметки «Устранено» теперь хранятся на сервере, <b>отдельно для каждого городка</b>. В шапке появился индикатор сохранения и плашка с названием городка.</div></div>
 
 <div class="hp-sec" id="h-start"><h2>Быстрый старт</h2></div>
 <div class="hp-steps">
@@ -144,6 +164,19 @@
 <p>Если в файле больше одной даты, над карточками появляется ряд плиток с числами месяца и количеством замечаний за день. Нажмите на день, чтобы смотреть только его; «Все» возвращает весь период. В таблицах видно, есть ли человек в Record и Report и с какой компанией и кост-кодом, а при нехватке файла написано «нет в Record», «нет в Report» или «Report за этот день не загружен».</p>
 <h3 class="hp-h3">Итоги и сохранение дня</h3>
 <ul class="hp-ul"><li>Блок «Итоги» показывает Grand Total Record, Report и сумму обоих, а также итоги по блокам KAL и Contractors.</li><li>Кнопка «Сохранить в сводную» включается, когда в файлах одна дата, замечаний нет, а итоги по блокам сходятся с Grand Total. Если кнопка неактивна, под ней перечислены все причины, а «Показать» ведёт к нужному месту.</li><li>Сохранение <b>перезаписывает день целиком</b>: итоги Contractors и KAL, а также итоги Record и Report отдельно. Поэтому всегда сохраняйте день из полного набора файлов.</li><li>Сохраняется в сводную того городка, который выбран в списке «Городок для сохранения».</li><li>Месячный файл со многими датами сохранить нельзя: сохраняйте день за днём из дневных файлов.</li></ul>
+
+<div class="hp-sec" id="h-rep"><h2>Готовый отчёт</h2></div>
+<div class="card"><p>Второй режим вкладки «Проверка»: из выгрузки Record за день получается готовый файл Meals Sheet Record. Данные в нём точно такие же, как в выгрузке, меняется только вид таблицы.</p>
+<ol class="hp-ol"><li>Сверху выберите «Собрать готовый отчёт» и загрузите файл Details с сайта Record (Workforce Management). В Excel его не правьте.</li><li>Если есть ошибки, внизу будет красная надпись «Исправьте это в сайте Record». Исправьте, выгрузите файл заново и загрузите: новый заменит прежний.</li><li>Ошибок нет: нажмите «Перейти к сверке с Breakdown» и загрузите Breakdown. Record уже там.</li><li>Расхождения в именах, компаниях и кост-кодах исправьте в сайте Record и загрузите новый файл. «Нет в Breakdown» показывается первым, но ошибкой не считается.</li><li>Нажмите «Скачать готовый Record». Перед скачиванием сайт читает готовый файл и сравнивает его с выгрузкой. Если что-то не совпало, файл не отдаётся.</li></ol></div>
+<div class="card sc"><table class="hp-table"><tr><th>Ошибка в выгрузке</th><th>Мешает?</th><th>Где исправить</th></tr>
+<tr><td>Больше одного приёма: два обеда, два ужина</td><td class="er">Да</td><td>В сайте Record</td></tr>
+<tr><td>Завтрак и take away у одного человека</td><td class="er">Да</td><td>В сайте Record</td></tr>
+<tr><td>Два кост-кода у одного человека за день: под именем вторая строка с пустым именем</td><td class="er">Да</td><td>В сайте Record</td></tr>
+<tr><td>Компании или кост-кода нет в справочнике</td><td class="er">Да</td><td>Пара верная: «Добавить в справочник». Неверная: в сайте Record или в самом файле</td></tr>
+<tr><td>Nb Meals или Total не сходятся с людьми</td><td class="er">Да</td><td>Файл правили руками: выгрузите его заново</td></tr>
+<tr><td>Имя, компания или кост-код не как в Breakdown</td><td class="er">Да</td><td>В сайте Record. Так и должно быть: «В исключения»</td></tr>
+<tr><td>Нет в Breakdown, не на вахте</td><td class="ok">Нет</td><td>Проверьте, нет ли опечатки в имени</td></tr>
+</table></div>
 
 <div class="hp-sec" id="h-recon"><h2>Сверка: подробно</h2></div>
 <div class="hp-grid">
@@ -237,6 +270,7 @@
 <div class="hp-sec" id="h-gloss"><h2>Словарь</h2></div>
 <div class="hp-dl">
 <div><dt>Record</dt><dd>Файл учёта питания (карты и ручные записи), по человеку и по дню.</dd></div>
+<div><dt>Сайт Record</dt><dd>Workforce Management (WFM): оттуда скачивают файл Details, там же исправляют ошибки в Record.</dd></div>
 <div><dt>Report</dt><dd>Файл отчёта по компаниям: отметки времени приёмов пищи.</dd></div>
 <div><dt>Breakdown</dt><dd>Файл проживания: кто в какие дни на вахте (1) или нет.</dd></div>
 <div><dt>ВГ</dt><dd>Вахтовый городок. «Другой ВГ» означает Breakdown другого городка.</dd></div>
@@ -308,9 +342,10 @@
 </main>
 <footer class="ft">Проверка отчётов по питанию. Файлы обрабатываются в вашем браузере и никуда не отправляются.</footer>
 <script src="lib/xlsx-0.18.5.full.min.js"></script>
-<script src="app.js?v=7"></script>
+<script src="report.js?v=8"></script>
+<script src="app.js?v=8"></script>
 <script src="lib/exceljs-4.4.0.min.js"></script>
-<script src="export.js?v=7"></script>
+<script src="export.js?v=8"></script>
 <script type="module">
 const V="13.3.0",U=n=>`https://www.gstatic.com/firebasejs/${V}/firebase-${n}.js`,$=s=>document.querySelector(s),lg=$('#lg'),er=$('#lerr');
 try{

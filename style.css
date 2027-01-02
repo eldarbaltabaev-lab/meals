@@ -290,3 +290,24 @@ button.hchip{cursor:pointer;transition:background .15s,border-color .15s}button.
 
 .subbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin:0 0 18px}.subbar .subnav{margin:0}
 .modebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0 0 14px}.modebar .subnav{margin:0}.modebar #modehint{font-size:14px;flex:1 1 280px}
+
+/* ---------- «Готовый отчёт»: переключатель, шаги, подсказки «Исправьте» ---------- */
+#p-c:not([data-job=rep]) .only-rep,#p-c[data-job=rep] .only-day{display:none}
+.jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:0 0 20px}
+.job{display:flex;align-items:center;gap:14px;padding:16px 18px;text-align:left;font:inherit;color:var(--ink);background:var(--pp);border:2px solid var(--bd);border-radius:var(--r);cursor:pointer;box-shadow:var(--sh);transition:border-color .15s,background .15s}
+.job:hover{border-color:var(--acc);background:var(--hv)}
+.job.on{border-color:var(--acc);background:var(--accs)}
+.job .i{flex:none;width:28px;height:28px;color:var(--mu);stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.job.on .i{color:var(--acc)}
+.job b{display:block;font:600 17px/1.3 var(--fs)}.job i{display:block;margin-top:2px;font-style:normal;font-size:14px;line-height:1.4;color:var(--mu)}
+#rsteps li.on{border-color:var(--acc);box-shadow:inset 0 3px 0 var(--acc)}#rsteps li.on b{background:var(--acc);color:var(--onacc)}
+#rsteps{scroll-margin-top:14px}#rxi:empty{display:none}#dzr .st{margin-bottom:0}
+@media(min-width:900px) and (min-height:720px){#rsteps{scroll-margin-top:150px}}
+#rsteps li.done b{background:var(--oks);color:var(--ok)}
+.fix{margin:16px 0 0;font-weight:600;color:var(--shu)}
+.fixit{margin-top:16px;padding:18px 20px;border:1px solid var(--bd);border-left:4px solid var(--shu);border-radius:var(--r);background:var(--tint)}
+.fixit h3{font-size:20px;color:var(--shu);margin-bottom:8px}.fixit p{margin:10px 0 0}.fixit .bar{margin:14px 0 0}
+.ck.in{--sc:var(--wr)}.ck.in>header .cn{color:var(--wr)}
+.ck .cnt.n{background:var(--mu)}.sub3{font-size:16px;margin:0 0 8px}.ck .sc+.hint{margin-top:16px}
+.note.okn{border-left-color:var(--ok);background:var(--oks);margin-top:12px}
+#p-c[data-job=rep] .tiles{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+#rwho .tag{margin-right:4px}
