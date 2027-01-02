@@ -88,8 +88,8 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
   const s = await L.serve(L.NEW),
     b = await L.launch(),
     er = [];
-  const enter = async () => {
-    const c = await L.ctx(b, { viewport: { width: 1366, height: 900 }, acceptDownloads: true }),
+  const enter = async (timezoneId = 'UTC', width = 1366) => {
+    const c = await L.ctx(b, { viewport: { width, height: 900 }, acceptDownloads: true, timezoneId }),
       p = await c.newPage();
     p.setDefaultTimeout(15000);
     await p.addInitScript(([d]) => localStorage.getItem('demo-db') || localStorage.setItem('demo-db', d), [L.refDb]);
@@ -118,6 +118,8 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
           next: document.querySelector('[data-a=rnext]')?.innerText || '',
           bar: q('#sum .bar'),
           msg: q('#msg'),
+          top: q('#rmsg'),
+          res: q('#rres'),
           two: vis('#rep2'),
           one: vis('#res'),
           who: q('#rwho'),
@@ -182,7 +184,12 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         t('переключили на «Проверить день»: файл остался, плиток четыре', (await p.st()).order === 'ck1,ck2,ck3,ck4' && /Сохранить в сводную Permanent/.test(await p.txt('#sum .bar')) && !(await p.locator('#rep2').isVisible()));
         await p.click('#lo');
         await p.waitForFunction(() => !document.querySelector('#lg').classList.contains('hid'));
-        t('вышли из аккаунта: файлы и Breakdown стёрты', await p.evaluate(async () => !window.eval('RBD') && !window.eval('FL').R.length && !Object.keys(await window.eval('IDB').all()).some((k) => k.startsWith('day:'))));
+        /* запись стирается не мгновенно: ждём до 2 секунд, но она должна исчезнуть и больше не появиться */
+        const left = () => p.evaluate(async () => Object.keys(await window.eval('IDB').all()).filter((k) => k.startsWith('day:')).length);
+        for (let i = 0; i < 20 && (await left()); i++) await p.waitForTimeout(100);
+        const n1 = await left();
+        await p.waitForTimeout(400);
+        t('вышли из аккаунта: файлы и Breakdown стёрты', !n1 && !(await left()) && (await p.evaluate(() => !window.eval('RBD') && !window.eval('FL').R.length)));
         await p.bye();
       },
       async () => {
@@ -205,7 +212,7 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         /* обычная проверка видит второй кост-код и не сохраняет день */
         await p.click('[data-a=job][data-v=day]');
         q = await p.st();
-        t('обычная проверка: второй кост-код тоже виден', q.tiles.ck5 === '2 чел.' && (await p.evaluate(() => document.querySelector('[data-a=sv]').disabled)), q);
+        t('обычная проверка: строка без имени и компании по-прежнему не даёт сохранить день', q.tiles.ck5 === '1 чел.' && (await p.evaluate(() => document.querySelector('[data-a=sv]').disabled)), q);
         await p.click('[data-a=job][data-v=rep]');
         /* тёзки: имя в каждой строке своё */
         P = TEAM();
@@ -220,7 +227,11 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         await p.click('[data-a=job][data-v=rep]');
         await p.click('#ck5 [data-a=dis]');
         await p.waitForTimeout(200);
-        t('тёзок приняли: можно идти дальше', !!(await p.st()).next);
+        t('тёзок приняли: можно идти дальше, скрытое названо', !!(await p.st()).next && /Скрыто как «разные люди»: 1/.test(await p.txt('#ck5')));
+        /* отметка про кост-коды не прячет «Больше одного приёма» */
+        P[0][5] = 2;
+        await p.up(await raw(P));
+        t('два ужина у того же человека всё равно видны', (await p.st()).tiles.ck3 === '1 чел.', (await p.st()).tiles);
         /* правка руками */
         await p.up(await raw(TEAM(), { nb: { 'Aidar Testov': 2 } }));
         q = await p.st();
@@ -260,21 +271,107 @@ const sq = (s) => (s || '').replace(/\s+/g, ' ').trim();
         t('новый Record: сверка пересчитана, Breakdown остался', q.two && q.dl && /Расхождений нет/.test(q.end), q);
         await p.up(await raw(change(TEAM(), 'Aidar Testov', (x) => ((x[5] = 2), x))));
         q = await p.st();
-        t('в новом файле ошибка: вернулись к первому шагу и сказали об этом', q.one && !q.two && q.on === '1' && /В новом файле есть ошибки/.test(q.msg), q);
+        t('в новом файле ошибка: вернулись к первому шагу и сказали об этом', q.one && !q.two && q.on === '1' && /В новом файле есть ошибки/.test(q.top), q);
         await p.up(await raw(TEAM()));
         await p.click('[data-a=rnext]');
         t('Breakdown загружать заново не нужно', (await p.st()).secs.length >= 3);
         await p.up(brk(HOME(), 1), '#frb');
         t('Breakdown не за тот период: предупредили', /В этом Breakdown нет 17\.12\.2026/.test(await p.txt('#rres')));
         await p.up(X('not.xlsx', L.XL.write({ SheetNames: ['a'], Sheets: { a: L.XL.utils.aoa_to_sheet([['x']]) } }, { type: 'array', bookType: 'xlsx' })), '#frb');
-        t('чужой файл вместо Breakdown: причина названа, прежний остался', /Breakdown не прочитан\. not\.xlsx/.test((await p.st()).msg) && (await p.st()).secs.length >= 3);
+        t('чужой файл вместо Breakdown: причина названа, прежний остался', /^Breakdown не прочитан\. not\.xlsx/.test((await p.st()).res) && (await p.st()).secs.length >= 3);
         /* Breakdown из вкладки «Сверка» */
         await p.setInputFiles('#fbd', brk(HOME(), 14));
         await p.waitForFunction(() => window.eval('BD'));
-        await p.click('[data-a=rback]');
-        await p.click('[data-a=rnext]');
+        await p.click('[data-t=v]');
+        await p.click('[data-t=c]');
+        const rt = await p.locator('#rtake').isVisible();
         await p.click('#rtake');
-        t('Breakdown берётся из вкладки «Сверка» одной кнопкой', /Breakdown 14\.xlsx/.test(await p.txt('#rbi')) && !(await p.locator('#rtake').isVisible()));
+        t('Breakdown берётся из вкладки «Сверка» одной кнопкой', rt && /Breakdown 14\.xlsx/.test(await p.txt('#rbi')) && !(await p.locator('#rtake').isVisible()));
+        await p.bye();
+      },
+      async () => {
+        /* файл, который собрать нельзя: причина видна сразу, а не на последней кнопке */
+        const p = await enter('Asia/Almaty');
+        await p.click('[data-a=job][data-v=rep]');
+        const edit = async (f) => {
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.load((await raw(TEAM())).buffer);
+          f(wb.worksheets[0]);
+          return X('Details.xlsx', await wb.xlsx.writeBuffer());
+        };
+        await p.up(await edit((w) => (w.getCell('O13').value = 'x')));
+        let q = await p.st();
+        t('буква вместо числа останавливает отчёт', !q.next && /стоит «x»/.test(q.fix) && /^Исправьте это в сайте Record/.test(q.fix), q.fix);
+        await p.up(await edit((w) => w.spliceColumns(10, 1, [])));
+        q = await p.st();
+        t('нет столбца Nb Meals: сказано сразу', !q.next && /нет столбца Nb Meals/.test(q.fix), q.fix);
+        await p.up(await edit((w) => ['I13', 'J13', 'K13', 'P13'].forEach((c) => (w.getCell(c).value = null))));
+        q = await p.st();
+        t('человек без даты и приёмов: сказано сразу', !q.next && /Daulet Obraztsov.*Не указана дата/.test(q.fix), q.fix);
+        /* Report за другой день */
+        const rep = X('Meals report.xlsx', L.XL.write(((w) => (L.XL.utils.book_append_sheet(w, L.XL.utils.aoa_to_sheet([['Full Name', 'Organization', 'Cost Code', 'Date', '1.Breakfast', '2.Lunch', '3.Dinner'], ['Marat Uslovny', A, CA, '16.12.2026', '06:10:00', '', ''], [A, 'Total', '', '', 1, 0, 0], ['', 'Grand Total', '', '', 1, 0, 0]]), 'R'), w))(L.XL.utils.book_new()), { type: 'array', bookType: 'xlsx' }));
+        await p.up(await raw(TEAM()));
+        await p.up(rep);
+        q = await p.st();
+        t('Report за другой день: Record не виноват', /^Record и Report за разные дни/.test(q.fix) && /его можно убрать/.test(q.fix) && !/сайте Record/.test(q.fix), q.fix);
+        await p.click('#sum [data-a=rdelp]');
+        t('«Убрать Report»: путь открыт', !!(await p.st()).next);
+        /* другой ВГ без основного Breakdown переживает обновление страницы */
+        await p.click('[data-a=rnext]');
+        await p.up(brk([[A, 'Aidar Testov', CA]], 14), '#frx');
+        await p.reload();
+        await p.waitForFunction(() => window.eval('FL').R.length);
+        await p.waitForTimeout(300);
+        t('Breakdown другого ВГ не потерялся после обновления страницы', /Breakdown 14\.xlsx/.test(await p.txt('#rxi')));
+        /* справочник пришёл позже файлов: шаг не сбивается */
+        await p.up(brk(HOME(), 15), '#frb');
+        await p.evaluate(() => (window.eval('window._r=ref;ref=[];reidx();render()')));
+        q = await p.st();
+        const wait = q.two && q.step === 2 && (await p.locator('[data-a=rxl]').isDisabled());
+        await p.evaluate(() => window.eval('ref=window._r;reidx();render()'));
+        t('справочник загрузился позже файлов: шаг тот же, скачать можно только с ним', wait && (await p.locator('[data-a=rxl]').isEnabled()));
+        /* исправленный Record положили в рамку для Breakdown */
+        await p.up(await raw(TEAM().slice(0, 4)), '#frb');
+        await p.waitForTimeout(300);
+        q = await p.st();
+        t('Record вместо Breakdown: принят как Record и сказано об этом', /это Record, а не Breakdown/.test(q.res) && /людей 4/.test(q.who), q);
+        const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=rxl]')]);
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(require('fs').readFileSync(await dl.path()));
+        t('часовой пояс Казахстана не сдвигает дату', wb.worksheets[0].getCell('D11').value.toISOString().slice(0, 10) === '2026-12-17');
+        /* готовый файл испорчен: не отдаём и пишем рядом с кнопкой */
+        let got = 0;
+        p.on('download', () => got++);
+        await p.evaluate(() => window.eval('window._b=repBook;repBook=async R=>{const P=R.persons.map((p,i)=>i?p:{...p,q:p.q.map(x=>x+1)});return window._b({...R,persons:P})}'));
+        await p.click('[data-a=rxl]');
+        await p.waitForSelector('#rend .note.er');
+        t('файл не совпал с выгрузкой: не отдан, причина у кнопки', !got && /Файл не отдан.*Aidar Testov/.test(await p.txt('#rend .note.er')) && !(await p.locator('.okn').count()), await p.txt('#rend'));
+        /* выход: имён нет и в скрытой части */
+        await p.click('#lo');
+        await p.waitForFunction(() => !document.querySelector('#lg').classList.contains('hid'));
+        t('после выхода имён не осталось и в скрытой части', await p.evaluate(() => !/Testov|Primerov/.test(document.querySelector('#rep2').innerHTML + document.querySelector('#res').innerHTML) && !Object.keys(window._AL).some((k) => k.startsWith('r|'))));
+        await p.bye();
+      },
+      async () => {
+        /* расхождение только в Report; клавиатура; обычная проверка и строки без имени; телефон */
+        const p = await enter('UTC', 390);
+        await p.locator('[data-a=job][data-v=day]').focus();
+        await p.keyboard.press('ArrowRight');
+        t('переключатель работает стрелками', (await p.getAttribute('#p-c', 'data-job')) === 'rep' && (await p.evaluate(() => document.activeElement.dataset.v)) === 'rep');
+        await p.up(await raw(TEAM()));
+        await p.evaluate(() => (window.eval('ref').push({ o: 'TOO PRIMER SERVICE', c: '03-1-02-00005-26' }), window.eval('saveRef')()));
+        await p.up(X('Meals report.xlsx', L.XL.write(((w) => (L.XL.utils.book_append_sheet(w, L.XL.utils.aoa_to_sheet([['Full Name', 'Organization', 'Cost Code', 'Date', '1.Breakfast', '2.Lunch', '3.Dinner'], ['Marat Uslovny', A, '03-1-02-00005-26', '17.12.2026', '06:10:00', '', ''], [A, 'Total', '', '', 1, 0, 0], ['', 'Grand Total', '', '', 1, 0, 0]]), 'R'), w))(L.XL.utils.book_new()), { type: 'array', bookType: 'xlsx' })));
+        await p.click('[data-a=rnext]');
+        await p.up(brk([...HOME(), [A, 'Marat Uslovny', CA]], 15), '#frb');
+        let q = await p.st();
+        t('расхождение только в Report: так и сказано, есть «Убрать Report»', /Исправьте это в файле Report/.test(q.end) && !/сайте Record/.test(q.end), q.end);
+        await p.click('#rend [data-a=rdelp]');
+        t('Report убрали: готовый Record можно скачать', (await p.st()).dl && /Расхождений нет/.test((await p.st()).end), (await p.st()).end);
+        t('страница телефона не шире экрана', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        /* обычная проверка: две строки совсем без имени сохранить день не мешают, как раньше */
+        await p.click('[data-a=job][data-v=day]');
+        await p.up(await raw([...TEAM(), ['', A, CA, 1, 0, 0, 0], ['', A, '03-1-02-00005-26', 0, 1, 0, 0]]));
+        t('обычная проверка: строки без имени подряд день не останавливают', !(await p.st()).tiles.ck5 && !(await p.evaluate(() => document.querySelector('[data-a=sv]').disabled)), await p.st());
         await p.bye();
       },
     ].map((f) => f().catch((e) => t('сценарий упал: ' + e.message.slice(0, 300), false))),

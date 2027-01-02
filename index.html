@@ -27,12 +27,13 @@
 <div id="msg" role="status"></div>
 
 <section id="p-c">
-<div class="pagehead"><h2>Проверка файлов за день</h2><p class="only-day">Загрузите файлы Record и Report за один день, за несколько дней сразу или Record за весь месяц. Сайт найдёт ошибки, подскажет, что исправить, и поможет сохранить итоги дня в сводную.</p><p class="only-rep">Загрузите выгрузку Record за день. Сайт покажет ошибки, сверит людей с Breakdown и соберёт готовый файл Excel, который совпадает с выгрузкой.</p></div>
+<div class="pagehead"><h2><span class="only-day">Проверка файлов за день</span><span class="only-rep">Готовый отчёт из Record</span></h2><p class="only-day">Загрузите файлы Record и Report за один день, за несколько дней сразу или Record за весь месяц. Сайт найдёт ошибки, подскажет, что исправить, и поможет сохранить итоги дня в сводную.</p><p class="only-rep">Загрузите выгрузку Record за день. Сайт покажет ошибки, сверит людей с Breakdown и соберёт готовый файл Excel, который совпадает с выгрузкой.</p></div>
 <div class="jobs" role="radiogroup" aria-label="Что нужно сделать">
   <button type="button" class="job on" role="radio" aria-checked="true" data-a="job" data-v="day"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg><span><b>Проверить день</b><i>Найти ошибки и сохранить итоги в сводную</i></span></button>
   <button type="button" class="job" role="radio" aria-checked="false" data-a="job" data-v="rep"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6"/><path d="m9 14 3 3 3-3"/></svg><span><b>Собрать готовый отчёт</b><i>Проверить Record, сверить с Breakdown и скачать Excel</i></span></button>
 </div>
 <ol class="stepper only-rep" id="rsteps"><li><b>1</b><div><h3>Record без ошибок</h3><p>Загрузите выгрузку, исправьте найденное в сайте Record</p></div></li><li><b>2</b><div><h3>Сверка с Breakdown</h3><p>Record переходит сюда сам, нужен только Breakdown</p></div></li><li><b>3</b><div><h3>Готовый Excel</h3><p>Совпадает с выгрузкой до последней цифры</p></div></li></ol>
+<div id="rmsg" class="only-rep"></div>
 <ol class="stepper only-day"><li><b>1</b><div><h3>Загрузите файлы</h3><p>Перетащите Record и Report в рамку ниже</p></div></li><li><b>2</b><div><h3>Разберите замечания</h3><p>Красные плитки показывают, что исправить</p></div></li><li><b>3</b><div><h3>Сохраните день</h3><p>Кнопка внизу, в блоке «Итоги»</p></div></li></ol>
 <div class="bar"><label class="mu">Городок<span class="only-day"> для сохранения</span>&nbsp;<select id="camp"></select></label></div>
 <div class="modebar only-day"><span class="mu"><b>Режим загрузки</b></span><div class="subnav" role="radiogroup" aria-label="Режим загрузки"><button type="button" role="radio" data-a="mode" data-v="one" class="on" aria-checked="true">Один день</button><button type="button" role="radio" data-a="mode" data-v="multi" aria-checked="false">Несколько дней</button></div><span class="mu" id="modehint"></span></div>
@@ -250,7 +251,7 @@
 <tr><td>Не проживающие</td><td>Сервер + копия в браузере</td><td>Да</td><td>Подтянутся с сервера</td></tr>
 <tr><td>Пары «Считать одинаковыми»</td><td>Сервер + копия в браузере</td><td>Да</td><td>Подтянутся с сервера</td></tr>
 <tr><td>Отметки «Устранено»</td><td>Сервер + копия в браузере</td><td>Да</td><td>Подтянутся с сервера</td></tr>
-<tr><td>Загруженные Excel-файлы</td><td>Только в браузере, пока открыта эта вкладка браузера. После «Очистить загруженное» и «Выйти» удаляются</td><td>Нет</td><td>Загрузить заново</td></tr>
+<tr><td>Загруженные Excel-файлы</td><td>Только в браузере, вместе с Breakdown готового отчёта. Видны, пока открыта эта вкладка браузера. «Очистить загруженное» и «Выйти» удаляют их сразу, файлы закрытых вкладок удаляются через сутки, когда сайт откроют снова</td><td>Нет</td><td>Загрузить заново</td></tr>
 <tr><td>Сеанс сверки</td><td>Браузер, для вашего аккаунта</td><td>Нет</td><td>Загрузить файлы заново</td></tr>
 </table></div>
 <h3 class="hp-h3">Как работает сохранение</h3>

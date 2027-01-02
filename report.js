@@ -3,7 +3,7 @@
    Проверки те же, что в обычном режиме (render() и checkDay() в app.js), отличаются подсказки, порядок и кнопка внизу.
    Подключается раньше app.js: здесь только объявления, работать они начинают, когда их вызывает app.js.
    Данные живут вместе с файлами дня в браузере (IndexedDB, ключ day:…), на сервер не уходят. */
-let REP=false,RSTEP=1,RBD=null,RAUX=[],RDONE=null;
+let REP=false,RSTEP=1,RBD=null,RAUX=[],RDONE=null,RNOTE=null,REPWHY='';        /* REPWHY: почему с первого шага ещё нельзя дальше, ставит render() */
 window._AL=window._AL||{};                    /* пары компаний под кнопками «Считать одинаковыми» и «В исключения» */
 try{REP=localStorage.getItem('meals-report')==='1'}catch(e){}
 
@@ -18,19 +18,22 @@ function repSource(A,h,ix,meals,bytes){
   return{top:top.slice(0,3),hd:{nm:t(ix.nm),o:t(ix.o),c:t(ix.c),d:t(ix.d),n:t(ix.n)},cols:meals.map(([k,i])=>({k,t:t(i)})),logo}
 }
 
+/* сообщение рядом с кнопкой, а не вверху страницы: at — top (под шагами), bd (под Breakdown), end (у кнопки «Скачать») */
+const rnote=(at,t,c='er')=>{RNOTE=t?{at,t,c}:null},noteH=(...at)=>RNOTE&&at.includes(RNOTE.at)?`<div class="note ${RNOTE.c}" role="alert">${esc(RNOTE.t)}</div>`:'';
+
 /* ---------- переключатель «Проверить день / Собрать готовый отчёт» ---------- */
 function setJob(rep){
   if(rep===REP)return;
   if(rep&&(FL.R.length>1||FL.P.length>1)){
     if(!confirm('Готовый отчёт собирается за один день. Останется по одному файлу каждого типа (последний загруженный). Продолжить?'))return;
     FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1);rebuildFiles()}
-  REP=rep;RSTEP=1;DAYSEL='';
+  REP=rep;RSTEP=1;DAYSEL='';RNOTE=null;
   try{localStorage.setItem('meals-report',rep?'1':'0');MULTI=!rep&&localStorage.getItem('multi')==='1'}catch(e){MULTI=false}
   msg('');render();saveDay()
 }
 
 /* ---------- шаг 1: подсказки под карточками и кнопка внизу ---------- */
-const FIXR='Исправьте это в сайте Record, выгрузите файл заново и загрузите его сюда.',FIXP='Строки из Report исправьте в самом файле Report и загрузите его снова.';
+const FIXR='Исправьте это в сайте Record, выгрузите файл заново с сервера отчётов и загрузите его сюда.',FIXP='Строки из Report исправьте в самом файле Report и загрузите его снова.';
 /* who — из каких файлов пришли замечания: R, P или оба */
 function repHint(id,who){
   const r=who.has('R'),p=who.has('P');
@@ -38,27 +41,39 @@ function repHint(id,who){
     :id==='ck4'?'Строки или итоги в файле не сходятся. Обычно так бывает, когда файл правили руками: выгрузите его заново и загрузите, ничего в нём не меняя.'
     :[r||!p?FIXR:'',p?FIXP:''].filter(Boolean).join(' ');
   return`<p class="fix">${t}</p>`}
+/* очистили файлы или вышли: имён не остаётся и в скрытой части страницы */
+function repClear(){RDONE=null;RNOTE=null;REPWHY='';['#rres','#rwho','#rbi','#rxi'].forEach(x=>{$(x).innerHTML=''});Object.keys(window._AL).forEach(k=>{if(k.startsWith('r|'))delete window._AL[k]})}
+/* где исправлять: R — сайт Record, P — файл Report */
+const fixT=(r,p)=>r&&p?'Исправьте это в сайте Record и в файле Report':p?'Исправьте это в файле Report':'Исправьте это в сайте Record',
+  noP='<button class="bt" data-a="rdelp">Убрать Report</button>',noPt='Для готового Record файл Report не нужен, его можно убрать.';
 const QO=['ck3','ck2','ck5','ck1'];                 /* порядок причин внизу: сначала количество, потом коды, остальное в конце */
 function repBar(WL,why,R){
   WL=[...WL].sort((a,b)=>(QO.indexOf(a.go)+9)%9-(QO.indexOf(b.go)+9)%9);
   if(!why)return`<div class="bar"><button class="bt pr" data-a="rnext">Перейти к сверке с Breakdown</button><span class="ok">Ошибок нет: людей ${new Set(R.persons.map(p=>p.k)).size}, питаний ${repSum(R)}</span></div>`;
-  const only=WL.every(x=>x.go==='ck1'),li=WL.map(x=>`<li>${x.t}${x.go?` <button class="lnk" data-go="${x.go}">Показать</button>`:''}</li>`).join('');
+  const only=WL.every(x=>x.go==='ck1'),old=WL.every(x=>x.w==='L'),inP=x=>x.w&&(x.w==='P'||(x.w.has&&x.w.has('P'))),inR=x=>x.go!=='ck1'&&x.w!=='D'&&x.w!=='L'&&(!x.w||x.w==='R'||(x.w.has&&x.w.has('R'))),
+    r=WL.some(inR),p=WL.some(inP),days=!r&&!p&&WL.some(x=>x.w==='D'),li=WL.map(x=>`<li>${x.t}${x.go?` <button class="lnk" data-go="${x.go}">Показать</button>`:''}</li>`).join('');
   if(!R)return`<div class="bar"><button class="bt pr" disabled>Перейти к сверке с Breakdown</button><span class="wr">Для готового отчёта нужен Record</span></div><ul class="rl whyl">${li}</ul>`;
-  return`<div class="fixit"><h3>${only?'Проверьте компании и кост-коды':'Исправьте это в сайте Record'}</h3><ul class="rl">${li}</ul>
-    <p>${only?'Верные пары добавьте в справочник, неверные исправьте и загрузите файл снова.':'Потом выгрузите файл заново и загрузите его сюда.'} Новый файл заменит прежний.</p>
-    <div class="bar"><button class="bt pr" data-a="pick">Загрузить исправленный файл</button><button class="bt" disabled>Перейти к сверке с Breakdown</button></div></div>`}
+  return`<div class="fixit"><h3>${only?'Проверьте компании и кост-коды':days?'Record и Report за разные дни':old?'Загрузите Record ещё раз':fixT(r,p)}</h3><ul class="rl">${li}</ul>
+    <p>${only?'Верные пары добавьте в справочник, неверные исправьте и загрузите файл снова.':days?'Загрузите Report за тот же день.':old?'Сайт обновился, и для готового файла ему нужны ещё шапка и логотип из выгрузки.':r?'Потом выгрузите файл заново с сервера отчётов и загрузите его сюда.':'Потом загрузите исправленный Report сюда.'} Новый файл заменит прежний.${p||days?' '+noPt:''}</p>
+    <div class="bar"><button class="bt pr" data-a="pick">${days?'Загрузить другой файл':old?'Загрузить Record':'Загрузить исправленный файл'}</button>${p||days?noP:''}<button class="bt" disabled>Перейти к сверке с Breakdown</button></div></div>`}
 const repSum=R=>R.persons.reduce((a,p)=>a+F.reduce((b,k)=>b+(p[k]||0),0),0);
 
 /* ---------- шаг 2: сверка с Breakdown ---------- */
 /* та же сверка, что на вкладке «Сверка», но на своих файлах: её файлы и сеанс не трогаем */
 const withRep=fn=>{const s=[MF,BD,AUX];MF=new Map([FILES.R,FILES.P].filter(Boolean).map(o=>[o.kind,o]));BD=RBD;AUX=RAUX;try{return fn()}finally{[MF,BD,AUX]=s}};
 async function loadRepBD(files,aux){
-  const er=[];for(const f of files){try{const X=await readBD(f);if(aux){RAUX=RAUX.filter(a=>a.name!==X.name);RAUX.push(X)}else RBD=X}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
-  msg(er.length?'Breakdown не прочитан. '+er.join(' | '):'',er.length?'er':'');drawRep();saveDay()}
+  const er=[];rnote();
+  for(const f of files){try{const X=await readBD(f);if(aux){RAUX=RAUX.filter(a=>a.name!==X.name);RAUX.push(X)}else RBD=X}
+    catch(e){
+      /* сюда по ошибке положили исправленный Record или Report: принимаем его как файл питания и говорим об этом */
+      let o=null;if(!aux)try{o=await parse(f,true)}catch(x){}
+      if(o){await load([f]);if(RSTEP===2&&!RNOTE)rnote('bd',`«${f.name}» — это ${LBL[o.kind]}, а не Breakdown. Он заменил прежний ${LBL[o.kind]}.`,'wr');drawRep();return}
+      er.push(`${f.name}: ${e.message||e}`)}}
+  if(er.length)rnote('bd','Breakdown не прочитан. '+er.join(' | '));msg('');drawRep();saveDay()}
 const rck=(id,st,title,sub,n,unit,body)=>`<section class="ck ${st}" id="${id}"><header><div class="ct"><h2>${title}</h2><p>${sub}</p></div>${n?`<span class="cn"><b>${n}</b>${unit}</span>`:'<span class="cn ok">нет</span>'}</header>${n?body:''}</section>`;
 function repNf(r){
   /* скорее всего опечатка: такого имени в питании нет, и оно отличается на одну букву, на лишнее слово или записано в той же компании.
-     Просто похожие фамилии (Орлов и Козлов) сюда не попадают. Такие люди идут первыми */
+     Просто похожие фамилии сюда не попадают. Такие люди идут первыми */
   const have=new Set([FILES.R,FILES.P].filter(Boolean).flatMap(f=>f.persons.map(p=>p.k))),words=s=>nk(s).split(' '),inside=(a,b)=>a.length>1&&a.every(w=>b.includes(w)),
     same=(p,s)=>!have.has(pkey(s))&&(lev(p.k,nk(s))<2||inside(words(p.nm),words(s))||inside(words(s),words(p.nm))||(RBD.byName.get(s)||[]).some(l=>loose(l.o)===loose(p.o)||ALI.has(p.o+'\u0001'+l.o))),
     L=r.nf.map(x=>({...x,sug:x.sug.filter(s=>same(x.p,s))})),typo=L.filter(x=>x.sug.length),g={};
@@ -68,9 +83,10 @@ function repNf(r){
     Object.entries(g).map(([o,M])=>`<div class="gr"><div class="gh"><span class="gname">${esc(o||'компания не указана')}</span><span class="cnt n">${M.length}</span></div><div class="chips">${M.map(x=>vchn(x.p)).join('')}</div></div>`).join('')}
 function drawRep(){
   const sec=$('#p-c');sec.dataset.job=REP?'rep':'day';
-  document.querySelectorAll('[data-a="job"]').forEach(b=>{const on=(b.dataset.v==='rep')===REP;b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false')});
+  document.querySelectorAll('[data-a="job"]').forEach(b=>{const on=(b.dataset.v==='rep')===REP;b.classList.toggle('on',on);b.setAttribute('aria-checked',on?'true':'false');b.tabIndex=on?0:-1});
   const R=FILES.R,two=REP&&RSTEP===2&&!!R;
   $('#rep2').classList.toggle('hid',!two);$('#dz').classList.toggle('hid',two);$('#res').classList.toggle('hid',two);
+  $('#rmsg').innerHTML=REP?noteH('top'):'';
   if(!REP)return;
   const bdt=$('#rtake');bdt.classList.toggle('hid',!BD||BD===RBD);if(BD)bdt.textContent=`Взять из вкладки «Сверка»: ${BD.name}`;
   let clean=false;
@@ -79,21 +95,22 @@ function drawRep(){
     $('#rwho').innerHTML=all.map(f=>`${tag(f.kind)} ${esc(f.name)}, ${dmy(d)}: людей <b>${new Set(f.persons.map(p=>p.k)).size}</b>, питаний <b>${repSum(f)}</b>`).join(' &nbsp; ');
     $('#rbi').innerHTML=RBD?`<b>${esc(RBD.name)}</b>: людей ${RBD.ppl}, компаний ${RBD.orgs.size}`:'Файл ещё не загружен';
     $('#rxi').innerHTML=RAUX.map((a,i)=>`<span class="chip"><b>${esc(a.name)}</b>: людей ${a.ppl}<button type="button" class="chipx" data-a="rdelx" data-i="${i}" aria-label="Убрать файл">✕</button></span>`).join(' ');
-    if(!RBD)$('#rres').innerHTML='<div class="note">Загрузите Breakdown by Company: сайт сверит имена, компании и кост-коды людей из Record.</div>';
+    if(!RBD)$('#rres').innerHTML=noteH('bd','end')+'<div class="note">Загрузите Breakdown by Company: сайт сверит имена, компании и кост-коды людей из Record.</div>';
     else{
       const[r,s]=withRep(()=>{const r=checkDay(d);return[r,daySecs(r,'r|')]}),off=r.ab.length+r.oa.length,bad=r.nv.length+r.cntOrg+r.cc.length,
-        okd=s.s7+s.s9+s.s10+s.s13+s.s14+s.s12+s.s11+s.s6;clean=!bad;
+        okd=s.s7+s.s9+s.s10+s.s13+s.s14+s.s12+s.s11+s.s6,src=new Set([...r.nv,...r.cc].map(x=>x.p.s).concat([...r.org.values()].flatMap(g=>g.ppl.map(p=>p.s)))),inR=src.has('R'),inP=src.has('P');clean=!bad&&!REPWHY;
       if(RDONE&&RDONE.at!==R.at)RDONE=null;
-      $('#rres').innerHTML=(r.nodate?`<div class="note wr"><b>В этом Breakdown нет ${dmy(d)}.</b> Проверьте, тот ли это файл. Имена, компании и кост-коды сверены, а жил ли человек в этот день, проверить нельзя.</div>`:'')+
+      $('#rres').innerHTML=noteH('bd')+(REPWHY?'<div class="note er"><b>В Record есть ошибки.</b> Нажмите «К проверке Record» и исправьте их: до этого готовый файл не скачать.</div>':'')+
+        (R.old?`<div class="note wr"><b>Файл изменился после загрузки:</b> ${esc(R.name)}. На сайте прежняя версия. Загрузите его снова.</div>`:'')+(r.nodate?`<div class="note wr"><b>В этом Breakdown нет ${dmy(d)}.</b> Проверьте, тот ли это файл. Имена, компании и кост-коды сверены, а жил ли человек в этот день, проверить нельзя.</div>`:'')+
         rck('rv0',r.nf.length?'in':'ok','Нет в Breakdown','Это не ошибка, собрать отчёт не мешает. Посмотрите, нет ли здесь опечатки в имени',r.nf.length,'чел.',repNf(r))+
         (off?rck('rv2','in','Не на вахте в этот день','Человек есть в Breakdown, но ни в этот день, ни за день до или после отметки нет. Собрать отчёт не мешает',off,'чел.',s.s5+s.s8):'')+
-        rck('rv1',bad?'er':'ok','Расхождения с Breakdown','Имя, компания или кост-код записаны не так, как в Breakdown',bad,'замеч.',s.s2+s.s3+s.s4+'<p class="fix">Исправьте это в сайте Record и выгрузите файл заново с сервера отчётов. Если так и должно быть, нажмите «В исключения».</p>')+
+        rck('rv1',bad?'er':'ok','Расхождения с Breakdown','Имя, компания или кост-код записаны не так, как в Breakdown',bad,'замеч.',s.s2+s.s3+s.s4+`<p class="fix">${inR?'Исправьте это в сайте Record и выгрузите файл заново с сервера отчётов. ':''}${inP?FIXP+' ':''}Если так и должно быть, нажмите «В исключения».</p>`)+
         (okd?`<section class="ck in"><header><div class="ct"><h2>Для справки</h2><p>Принято или не относится к ошибкам</p></div></header>${okd}</section>`:'')+
         `<section class="sumry" id="rend"><header><h2>Готовый отчёт</h2><p>Record за ${dmy(d)}: те же люди, коды и числа, что в выгрузке</p></header>${bad?
-          `<div class="fixit"><h3>Исправьте это в сайте Record</h3><ul class="rl">${[['Имя записано иначе',r.nv.length],['Компания не совпадает',r.cntOrg],['Кост-код не совпадает',r.cc.length]].filter(x=>x[1]).map(([t,n])=>`<li>${t}: ${n} чел. <button class="lnk" data-go="rv1">Показать</button></li>`).join('')}</ul>
-            <p>Потом выгрузите файл заново с сервера отчётов и загрузите его сюда. Новый файл заменит прежний, Breakdown загружать ещё раз не нужно.</p>
-            <div class="bar"><button class="bt pr" data-a="pick">Загрузить исправленный файл</button><button class="bt" disabled>Скачать готовый Record</button></div></div>`
-          :`<div class="bar"><button class="bt pr" data-a="rxl">Скачать готовый Record</button><span class="ok">Расхождений нет${r.nf.length?`, нет в Breakdown: ${r.nf.length} чел.`:''}</span></div>`}${RDONE&&clean?`<div class="note okn">${RDONE.html}</div>`:''}${FILES.P?'<div class="note">Report здесь проверен и сверен. Готовый файл Report сайт пока не собирает.</div>':''}</section>`}}
+          `<div class="fixit"><h3>${fixT(inR,inP)}</h3><ul class="rl">${[['Имя записано иначе',r.nv.length],['Компания не совпадает',r.cntOrg],['Кост-код не совпадает',r.cc.length]].filter(x=>x[1]).map(([t,n])=>`<li>${t}: ${n} чел. <button class="lnk" data-go="rv1">Показать</button></li>`).join('')}</ul>
+            <p>${inR?'Потом выгрузите файл заново с сервера отчётов и загрузите его сюда.':'Потом загрузите исправленный Report сюда.'} Новый файл заменит прежний, Breakdown загружать ещё раз не нужно.${inP?' '+noPt:''}</p>
+            <div class="bar"><button class="bt pr" data-a="pick">Загрузить исправленный файл</button>${inP?noP:''}<button class="bt" disabled>Скачать готовый Record</button></div></div>`
+          :`<div class="bar"><button class="bt pr" data-a="rxl" ${REPWHY?'disabled':''}>Скачать готовый Record</button><span class="ok">Расхождений нет${r.nf.length?`, нет в Breakdown: ${r.nf.length} чел.`:''}</span></div>`}${noteH('end')}${RDONE&&clean?`<div class="note okn" role="status">${RDONE.html}</div>`:''}${FILES.P?'<div class="note">Report здесь проверен и сверен. Готовый файл Report сайт пока не собирает.</div>':''}</section>`}}
   const now=!two?1:clean&&RBD?3:2;
   document.querySelectorAll('#rsteps li').forEach((li,i)=>{const n=i+1;li.classList.toggle('on',n===now);li.classList.toggle('done',n<now||(n===3&&!!RDONE&&now===3));if(n===now)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current')})
 }
@@ -128,12 +145,16 @@ async function repSame(R,buf,name){
   COLS.forEach(([k,n])=>{if((N.gt[k]||0)!==(R.gt[k]||0)&&er.length<8)er.push(`${n}: ${N.gt[k]||0}, в выгрузке ${R.gt[k]||0}`)});
   N.iss.slice(0,3).forEach(x=>er.push(x));return er}
 async function repExcel(btn){
-  const R=FILES.R;if(!R)return;if(!window.ExcelJS)return msg('Библиотека ExcelJS не загрузилась. Проверьте интернет и обновите страницу','er');
-  if(!R.src)return msg('Этот Record загружен до обновления сайта. Загрузите его ещё раз, и файл соберётся','wr');
+  const R=FILES.R;if(!R)return;const no=(t,c)=>{RDONE=null;rnote('end',t,c);drawRep()};rnote();
+  if(!window.ExcelJS)return no('Библиотека ExcelJS не загрузилась. Проверьте интернет и обновите страницу');
+  if(!R.src)return no('Этот Record загружен до обновления сайта. Загрузите его ещё раз, и файл соберётся','wr');
   btn.disabled=true;
   try{const name=`Meals_Sheet_Record_${dmy(R.dates[0])}.xlsx`,buf=await repBook(R),er=await repSame(R,buf,name);
-    if(er.length){msg('Файл не отдан: он не совпал с выгрузкой. '+er.join('; '),'er');return}
+    if(er.length)return no('Файл не отдан: он не совпал с выгрузкой. '+er.join('; '));
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-    RDONE={at:R.at,html:`<b>${esc(name)}</b> скачан и сверен с выгрузкой: совпало всё. Людей ${new Set(R.persons.map(p=>p.k)).size}, питаний ${repSum(R)} (${COLS.filter(([k])=>k!=='n'&&R.gt[k]>0).map(([k,n])=>`${n} ${R.gt[k]}`).join(', ')}).`};
-    msg('');drawRep();cheer('Отчёт готов')
-  }catch(e){msg('Не удалось собрать файл: '+(e.message||e),'er')}finally{btn.disabled=false}}
+    RDONE={at:R.at,html:`<b>${esc(name)}</b> скачан и сверен с выгрузкой: совпало всё. Людей ${new Set(R.persons.map(p=>p.k)).size}, питаний ${repSum(R)} (${COLS.filter(([k])=>k!=='n'&&R.gt[k]>0).map(([k,n])=>`${n} ${R.gt[k]}`).join(', ')}).${R.src.logo?'':' Логотипа в выгрузке нет, поэтому в готовом файле его тоже нет.'}`};
+    msg('');drawRep();$('#rend [data-a=rxl]').focus({preventScroll:true});cheer('Отчёт готов')
+  }catch(e){no('Не удалось собрать файл: '+(e.message||e))}finally{btn.disabled=false}}
+/* переключатель с клавиатуры: стрелки меняют режим, Tab заходит в него один раз */
+document.addEventListener('keydown',e=>{const b=e.target.closest&&e.target.closest('[data-a="job"]');if(!b||!/^Arrow/.test(e.key))return;
+  e.preventDefault();const o=[...document.querySelectorAll('[data-a="job"]')].find(x=>x!==b);o.click();$('#p-c [data-a="job"][aria-checked="true"]').focus()});

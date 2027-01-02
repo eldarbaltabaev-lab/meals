@@ -124,15 +124,15 @@ async function parse(f,full){
   const zr=()=>({b:0,t:0,l:0,d:0,nl:0,p:0,s:0,n:0}),persons=[],P={},CT={},bp=[],dates=new Set();let GT=null,GR=0;
   const ws=wb.Sheets[wb.SheetNames[0]],r0=XLSX.utils.decode_range(ws['!ref']||'A1').s.r+1,bad=[],undef=[],PR={},CR={},hid=[],
     eats=v=>COLS.filter(([k])=>k!=='n'&&v[k]>0).map(([k,n])=>v[k]>1?`${n} ${v[k]}`:n).join(', '),
-    flag=(lv,row,nm,o,why,fix,v)=>bad.push({lv,row,nm,o,why,fix:fix||'',v:v?eats(v):''}),
+    flag=(lv,row,nm,o,why,fix,v,stop)=>bad.push({lv,row,nm,o,why,fix:fix||'',v:v?eats(v):'',...(stop?{stop}:{})}), /* stop: день сохранить можно, а готовый отчёт собрать нельзя */
     cname=i=>`«${String(A[h][i]||'').trim()||XLSX.utils.encode_col(i)}»`,isHid=i=>!!(full&&ws['!rows']&&ws['!rows'][i+r0-1]&&ws['!rows'][i+r0-1].hidden);
   /* второй кост-код того же человека за день: в выгрузке Record имя на две строки одно, во второй ячейка пустая. Имя, а если пусто, то и
-     компанию с датой, берём из строки над ней */
+     компанию с датой, берём из строки над ней. Только на вкладке «Проверка» (full): «Сверка» читает файлы как раньше */
   const under=new Set(),c0=XLSX.utils.decode_range(ws['!ref']||'A1').s.c;
-  if(!rep)(ws['!merges']||[]).forEach(m=>{if(m.e.r>m.s.r&&m.s.c<=inm+c0&&m.e.c>=inm+c0)for(let q=m.s.r+1;q<=m.e.r;q++)under.add(q+1)});
+  if(full&&!rep)(ws['!merges']||[]).forEach(m=>{if(m.e.r>m.s.r&&m.s.c<=inm+c0&&m.e.c>=inm+c0)for(let q=m.s.r+1;q<=m.e.r;q++)under.add(q+1)});
   const second=(r,row)=>{const pv=persons[persons.length-1],os=String(r[io]??'').trim(),cs=String(r[ic]??'').trim();
-    if(rep||!cs||!pv||pv.r!==row-1||String(r[inm]??'').trim()||/^(grand )?total$/i.test(os)||!(!os||under.has(row)||(loose(os)===loose(pv.o)&&cs!==pv.c.trim())))return r;
-    const q=[...r];q[inm]=pv.rn??pv.nm;if(!os)q[io]=pv.o;if(q[id]==null||String(q[id]).trim()==='')q[id]=pv.dt||null;
+    if(!full||rep||!cs||!pv||!pv.nm||pv.r!==row-1||String(r[inm]??'').trim()||/^(grand )?total$/i.test(os)||!(!os||under.has(row)||(loose(os)===loose(pv.o)&&cs!==pv.c.trim())))return r;
+    const q=[...r],nd=q[id]==null||String(q[id]).trim()==='';q[inm]=pv.rn??pv.nm;if(!os)q[io]=pv.o;if(nd)q[id]=pv.dt||null;q.hard=!os||nd;
     if((iso(q[id])||'')===pv.dt&&cs!==pv.c.trim())q.up=pv.up||pv.r;q.own=!under.has(row);return q};
   const mcols=F.flatMap(k=>cols(k).map(i=>[k,i])).sort((a,b)=>a[1]-b[1]);
   for(let i=h+1;i<A.length;i++){const row=i+r0,r=second(A[i],row),o=r[io],nmv=String(r[inm]??'').trim(),os=o==null?'':String(o).trim(),hasD=r[id]!=null&&String(r[id]).trim()!=='';
@@ -143,13 +143,13 @@ async function parse(f,full){
     if(/^grand total$/i.test(os)){GT=zr();GR=row;COLS.forEach(([k])=>GT[k]=num(r,k));continue}
     if(/^total$/i.test(os)){const n=String(r[inm]??'').trim(),T=CT[n]||(CT[n]=zr());CR[n]=row;COLS.forEach(([k])=>T[k]+=num(r,k));continue}
     const v={};COLS.forEach(([k])=>v[k]=g(r,k));const nm=String(r[inm]??'').trim(),d=iso(r[id]);if(d)dates.add(d);
-    persons.push({nm,k:pkey(nm),o:String(o??''),c:String(r[ic]??''),...v,dt:d||'',r:row,rd:d?'':String(r[id]??'').trim(),...(full&&!rep?{q:mcols.map(([,i])=>Number(r[i])||0)}:{}),...(String(r[inm]??'')!==nm?{rn:String(r[inm]??'')}:{}),...(r.up?{up:r.up}:{})});
+    persons.push({nm,k:pkey(nm),o:String(o??''),c:String(r[ic]??''),...v,dt:d||'',r:row,rd:d?'':String(r[id]??'').trim(),...(full&&!rep?{q:mcols.map(([,i])=>Number(r[i])||0)}:{}),...(String(r[inm]??'')!==nm?{rn:String(r[inm]??'')}:{}),...(r.up?{up:r.up,hard:r.hard}:{})});
     if(r.up||r.own)flag('wr',row,nm,os,r.up?`Имя в этой строке пустое: это второй кост-код человека из строки ${r.up}`:'Имя в этой строке пустое: взято из строки выше','Если это другой человек, впишите его имя');
     const pr=PR[os]||(PR[os]=[row,row]);pr[1]=row;if(isHid(i))hid.push(row);
     if(!nm)flag('wr',row,'',os,'Не указано имя','Впишите имя: без него человека не с чем сравнить');
     /* ячейка приёма, которую сайт читает не так, как она выглядит */
     COLS.forEach(([k])=>cols(k).forEach(j=>{const x=r[j],t=String(x??'').trim();if(!t||x instanceof Date)return;
-      if(k==='n'||!rep){if(isNaN(Number(x))&&!/^[-–—]+$/.test(t))flag('wr',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: сайт это не посчитал`,'Нужно число')}
+      if(k==='n'||!rep){if(isNaN(Number(x))&&!/^[-–—]+$/.test(t))flag('wr',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: сайт это не посчитал`,'Нужно число',null,1)}
       else if(x===0||!/\d/.test(t))flag('wr',row,nm,os,`В столбце ${cname(j)} стоит «${t}»: сайт посчитал это как приём`,'Если приёма не было, очистите ячейку')}));
     const Po=P[os]||(P[os]=zr());COLS.forEach(([k])=>Po[k]+=v[k]);
     const cnt=F.reduce((a,k)=>a+v[k],0);if(X.n>=0&&v.n!==cnt){
@@ -164,7 +164,7 @@ async function parse(f,full){
     /* дневной файл, где у нескольких человек чужая дата (опечатка): месячный файл сюда не попадает */
     odd=oth>0&&oth<=Math.max(5,persons.length*.03)&&tn/(tn+oth)>=.8;
     persons.forEach(p=>{const ate=F.some(k=>p[k]>0);
-      if(!p.dt)flag(ate?'er':'wr',p.r,p.nm,p.o,p.rd?`Дата «${p.rd}» не читается`:'Не указана дата',dates.size===1||odd?`Впишите ${dmy(top)}, как у остальных`:'Впишите дату, например '+dmy(top),p);
+      if(!p.dt)flag(ate?'er':'wr',p.r,p.nm,p.o,p.rd?`Дата «${p.rd}» не читается`:'Не указана дата',dates.size===1||odd?`Впишите ${dmy(top)}, как у остальных`:'Впишите дату, например '+dmy(top),p,1);
       else if(odd&&p.dt!==top)flag('er',p.r,p.nm,p.o,`Дата ${dmy(p.dt)}, а у остальных ${dmy(top)}`,'Исправьте дату или уберите строку из этого файла',p)})}
   const iss=[],act=COLS.filter(([k])=>X[k]>=0),cmp=(lab,a,b,la,lb)=>{const d=act.filter(([k])=>a[k]!==b[k]);if(d.length)iss.push(`${lab}: `+d.map(([k,n])=>`${n} — ${la} ${a[k]}, ${lb} ${b[k]} (${b[k]<a[k]?'меньше':'больше'} на ${Math.abs(a[k]-b[k])})`).join('; '))},
     cn=n=>`«${n||'компания не указана'}»${PR[n]?PR[n][0]===PR[n][1]?`, человек в строке ${PR[n][0]}`:`, люди в строках ${PR[n][0]}–${PR[n][1]}`:''}${CR[n]?`, Total в строке ${CR[n]}`:''}`;
@@ -202,20 +202,22 @@ function rebuildFiles(){FILES.R=mergeFiles(FL.R);FILES.P=mergeFiles(FL.P)}
 const DAYID=(()=>{try{let v=sessionStorage.getItem('day-tab');if(!v){v=Date.now().toString(36)+Math.random().toString(36).slice(2,8);sessionStorage.setItem('day-tab',v)}return v}catch(e){return null}})();
 const DK=()=>`day:${FB.user.uid}:${DAYID}`,dayOn=()=>ready&&DAYID&&window.FB&&FB.user;
 async function saveDay(){if(!dayOn())return;
-  try{if(FL.R.length||FL.P.length)await IDB.set(DK(),{at:Date.now(),R:FL.R,P:FL.P,...(RBD?{bd:{name:RBD.name,L:RBD.L},ax:RAUX.map(x=>({name:x.name,L:x.L}))}:{}),step:RSTEP});else await IDB.del(DK())}
+  try{if(FL.R.length||FL.P.length)await IDB.set(DK(),{at:Date.now(),R:FL.R,P:FL.P,...(RBD?{bd:{name:RBD.name,L:RBD.L}}:{}),...(RAUX.length?{ax:RAUX.map(x=>({name:x.name,L:x.L}))}:{}),step:RSTEP,rep:REP});else await IDB.del(DK())}
   catch(e){msg('Файлы проверены, но браузер не смог их запомнить: после перехода на другой сайт их нужно будет загрузить снова ('+(e.message||e)+')','wr')}}
 async function loadDay(){if(!dayOn()||FL.R.length||FL.P.length)return;
   try{const all=await IDB.all(),k=DK(),o=all[k];
     for(const x in all)if(x.startsWith('day:')&&x!==k&&!(all[x].at>Date.now()-864e5))await IDB.del(x);
     if(!o||FL.R.length||FL.P.length)return;
+    /* режим запомнен вместе с файлами: его могли сменить в другой вкладке браузера */
+    if(typeof o.rep==='boolean'&&o.rep!==REP){REP=o.rep;try{MULTI=!REP&&localStorage.getItem('multi')==='1'}catch(e){MULTI=false}}
     FL={R:o.R||[],P:o.P||[]};if(!MULTI&&(FL.R.length>1||FL.P.length>1)){FL.R=FL.R.slice(-1);FL.P=FL.P.slice(-1)}
-    if(o.bd){RBD=mkBD(o.bd.name,o.bd.L);RAUX=(o.ax||[]).map(x=>mkBD(x.name,x.L))}RSTEP=o.step||1;
+    if(o.bd)RBD=mkBD(o.bd.name,o.bd.L);RAUX=(o.ax||[]).map(x=>mkBD(x.name,x.L));RSTEP=o.step||1;
     rebuildFiles();DAYSEL='';render();
     msg(`Файлы на вкладке «Проверка» восстановлены (загружены ${fmtAt(o.at)}): ${[...FL.R,...FL.P].map(f=>f.name).join(', ')}. Если с тех пор вы исправили файл в Excel, загрузите его снова.`,'ok')
   }catch(e){msg('Не удалось восстановить файлы на вкладке «Проверка»: '+(e.message||e),'er')}}
 /* эффект стиля после удачного действия (штамп, чайки или звёзды) приходит из /common/fx.js; без него ничего не происходит */
 const cheer=t=>{try{window.SUITE&&SUITE.cheer&&SUITE.cheer(t)}catch(e){}};
-function dropDay(){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL='';RBD=null;RAUX=[];RSTEP=1}
+function dropDay(){FILES={R:null,P:null};FL={R:[],P:[]};DAYSEL='';RBD=null;RAUX=[];RSTEP=1;repClear()}
 /* выход из аккаунта: файлы этой вкладки браузера стираются и из памяти браузера */
 async function wipeDay(){try{for(const x in await IDB.all())if(x.startsWith('day:')&&x.endsWith(':'+DAYID))await IDB.del(x)}
   catch(e){msg('Не удалось стереть файлы дня из памяти браузера: '+(e.message||e),'er')}}
@@ -225,9 +227,13 @@ function addFile(o){
   if(i>=0)L.splice(i,1,o);else L.push(o)
 }
 async function load(files){
-  if(!ready)return msg('Хранилище ещё не готово','er');const er=[];
+  if(!ready)return msg('Хранилище ещё не готово','er');const er=[];if(REP)rnote();
   for(const f of files){try{const o=await parse(f,true);addFile(o);SRC.set(o,f);DAYSEL=''}catch(e){er.push(`${f.name}: ${e.message||e}`)}}
-  rebuildFiles();msg(er.join(' | '),'er');render();saveDay();if(!er.length&&$('#res .tile')&&!$('#res .tile.er'))cheer('Без замечаний')
+  rebuildFiles();msg(er.join(' | '),'er');render();
+  /* готовый отчёт: в новом файле снова ошибки, со сверки возвращаемся к ним */
+  if(REP&&RSTEP===2&&REPWHY&&!er.length){RSTEP=1;rnote('top','В новом файле есть ошибки: сначала исправьте их, потом вернитесь к сверке','wr');drawRep();$('#rsteps').scrollIntoView({block:'start'})}
+  if(REP&&RSTEP===2&&er.length){rnote('end','Файл не прочитан. '+er.join(' | '));drawRep()}
+  saveDay();if(!er.length&&$('#res .tile')&&!$('#res .tile.er'))cheer('Без замечаний')
 }
 /* файл исправили в Excel уже после загрузки: браузер отказывается читать прежнюю копию, по этому отказу и узнаём */
 const SRC=new Map();
@@ -263,7 +269,7 @@ function render(){
   const old=shown.filter(x=>x.old);if(old.length)h+=`<div class="note wr"><b>Файл изменился после загрузки:</b> ${old.map(x=>esc(x.name)).join(', ')}. На сайте прежняя версия. Загрузите его снова.</div>`;
   /* строки, которые сайт не смог посчитать: сразу под файлами, до плиток */
   const nof=x=>`${LBL[x.k]}${MULTI&&x.f?` «${x.f}»`:''}, строка ${x.row}`,rowT=x=>`<b>${esc(nof(x))}</b>${x.nm?`: ${esc(x.nm)}`:''}${x.o?` (${esc(x.o)})`:''}. ${esc(x.why)}${x.v?`, не вошло в день: ${esc(x.v)}`:''}. ${esc(x.fix)}.`,
-    RB=fs.flatMap(x=>(x.bad||[]).map(y=>({...y,k:x.kind}))),RE=RB.filter(x=>x.lv==='er');
+    BL=x=>(x.bad||[]).map(y=>REP&&y.stop&&x.kind==='R'&&y.lv!=='er'?{...y,lv:'er'}:y),RB=fs.flatMap(x=>BL(x).map(y=>({...y,k:x.kind}))),RE=RB.filter(x=>x.lv==='er');
   if(RE.length)h+=`<div class="note er" id="rowerr"><b>Строк с ошибкой: ${RE.length}</b><ul class="rl">${RE.slice(0,6).map(x=>`<li>${rowT(x)}</li>`).join('')}</ul>${RE.length>6?`<button class="bt sm" data-go="ck4">Показать все</button>`:''}</div>`;
   if(MULTI){const dupD=L=>{const c={};L.forEach(f=>f.dates.forEach(d=>{c[d]=(c[d]||0)+1}));return Object.keys(c).filter(d=>c[d]>1).sort()};
     [['R',FL.R],['P',FL.P]].forEach(([k,L])=>{const d=dupD(L);if(d.length)h+=`<div class="note wr">В нескольких файлах ${LBL[k]} повторяются даты: ${d.map(dmy).join(', ')}. Эти дни будут посчитаны дважды. Уберите лишний файл кнопкой ✕.</div>`});
@@ -275,6 +281,7 @@ function render(){
   if(!P&&!REP)h+='<div class="note">Report не загружен: завтраки в Report не проверены.</div>';
   const cards=[],tiles=[],ALLD=[...new Set(fs.flatMap(x=>x.dates))].sort(),dayN={},bump=d=>{if(d)dayN[d]=(dayN[d]||0)+1},inD=d=>!DAYSEL||d===DAYSEL,sd=d=>d?dmy(d).slice(0,5):'';
   const IDX={R:new Map(),P:new Map()};[['R',R],['P',P]].forEach(([k,x])=>x&&x.persons.forEach(p=>{const y=p.k+'@'+p.dt;(IDX[k].get(y)||IDX[k].set(y,[]).get(y)).push(p)}));
+  const NP=REP&&!P;                                 /* готовый отчёт без Report: его столбцы в таблицах не нужны */
   const where=(kind,y,dt)=>{const x=kind==='R'?R:P;if(!x)return`<span class="mu">${LBL[kind]} не загружен</span>`;if(dt&&x.dates.length&&!x.dates.includes(dt))return`<span class="mu">${LBL[kind]} за этот день не загружен</span>`;const a=IDX[kind].get(y);if(!a)return`<span class="er">нет в ${LBL[kind]}</span>`;return[...new Set(a.map(p=>`${esc(p.o)} · ${esc(p.c)||'кост-кода нет'}`))].join('<br>')};
   /* 1. кост-коды и компании */
   const G={};fs.forEach(x=>x.persons.forEach(p=>{if(rk.has(kk(p.o,p.c)))return;bump(p.dt);if(!inD(p.dt))return;const g=G[kk(p.o,p.c)]||(G[kk(p.o,p.c)]={o:p.o,c:p.c,ppl:new Map()}),pk=p.k+'|'+x.kind,e=g.ppl.get(pk)||g.ppl.set(pk,{n:p.nm||'—',k:x.kind,d:new Set()}).get(pk);e.d.add(p.dt)}));
@@ -288,7 +295,7 @@ function render(){
   const brk=(x,m)=>x.d?m[x.k+'@'+x.d]||0:Object.keys(m).filter(y=>y.startsWith(x.k+'@')).reduce((a,y)=>a+m[y],0),cfA=Object.values(tk).filter(x=>brk(x,br)>0||brk(x,bp)>0);cfA.forEach(x=>bump(x.d));
   const cf=cfA.filter(x=>inD(x.d)),nt=Object.values(tk).filter(x=>inD(x.d)).length;
   cards.push(['ck2',cf.length?'er':'ok','Takeaway и завтрак',`Людей с takeaway: ${nt}. Завтрака у них быть не должно`,cf.length,'чел.',
-    cf.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>Takeaway из</th><th>В Record (компания · кост-код)</th><th class="n">Завтрак в Record</th><th>В Report (компания · кост-код)</th><th class="n">Завтрак в Report</th></tr>${cf.map(x=>{const b1=brk(x,br),b2=brk(x,bp),y=x.k+'@'+x.d;return`<tr><td>${esc(x.nm)}</td><td>${x.d?dmy(x.d):'—'}</td><td>${[...x.src].join(', ')}</td><td>${where('R',y,x.d)}</td><td class="n ${b1?'bad':''}">${R?b1:'—'}</td><td>${where('P',y,x.d)}</td><td class="n ${b2?'bad':''}">${P?b2:'—'}</td></tr>`}).join('')}</table></div>`:'','Takeaway и завтрак']);
+    cf.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>Takeaway из</th><th>В Record (компания · кост-код)</th><th class="n">Завтрак в Record</th>${NP?'':'<th>В Report (компания · кост-код)</th><th class="n">Завтрак в Report</th>'}</tr>${cf.map(x=>{const b1=brk(x,br),b2=brk(x,bp),y=x.k+'@'+x.d;return`<tr><td>${esc(x.nm)}</td><td>${x.d?dmy(x.d):'—'}</td><td>${[...x.src].join(', ')}</td><td>${where('R',y,x.d)}</td><td class="n ${b1?'bad':''}">${R?b1:'—'}</td>${NP?'':`<td>${where('P',y,x.d)}</td><td class="n ${b2?'bad':''}">${P?b2:'—'}</td>`}</tr>`}).join('')}</table></div>`:'','Takeaway и завтрак']);
   /* 3. больше одного приёма пищи */
   const mc={},add=(x,s)=>{const y=x.k+'@'+x.dt,m=mc[y]||(mc[y]={nm:x.nm,pk:x.k,dt:x.dt,o:new Set(),R:{b:0,t:0,l:0,d:0},P:{b:0,t:0,l:0,d:0}});m.o.add(x.o);m[s].b+=x.b;m[s].t+=x.t||0;m[s].l+=x.l;m[s].d+=x.d+(x.s||0)};
   R&&R.persons.forEach(p=>add(p,'R'));P&&P.persons.forEach(p=>add(p,'P'));
@@ -296,19 +303,20 @@ function render(){
   const dp=dpv.filter(([,m])=>inD(m.dt)),hid=dpa.length-dpv.length,
     cell=(m,k)=>{const x=m.R[k],y=m.P[k];return x+y>1?`<td class="bad">${R?`Record ${x}`:''}${R&&P?' + ':''}${P?`Report ${y}`:''} = ${x+y}</td>`:'<td></td>'};
   cards.push(['ck3',dp.length?'er':'ok','Больше одного приёма пищи','Record и Report складываются, стейк считается как ужин. Если это тёзки — жми «Устранено»',dp.length,'чел.',
-    (dp.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>В Record (компания · кост-код)</th><th>В Report (компания · кост-код)</th><th>Завтрак</th><th>Take away</th><th>Обед</th><th>Ужин</th><th></th></tr>${dp.map(([k,m])=>`<tr><td>${esc(m.nm)}</td><td>${m.dt?dmy(m.dt):'—'}</td><td>${where('R',m.pk+'@'+m.dt,m.dt)}</td><td>${where('P',m.pk+'@'+m.dt,m.dt)}</td>${['b','t','l','d'].map(k=>cell(m,k)).join('')}<td><button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(k,m))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button></td></tr>`).join('')}</table></div>`:'')+(hid?`<div class="note">Скрыто как «разные люди»: <b>${hid}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Больше одного приёма']);
-  /* 5. два кост-кода у одного человека за день. В обычной проверке карточка появляется, только когда в выгрузке под именем есть вторая строка */
-  const T2={};R&&R.persons.forEach(p=>{const y=p.k+'@'+p.dt;(T2[y]||(T2[y]=[])).push(p)});
-  const t2A=Object.entries(T2).filter(([y,L])=>new Set(L.map(p=>loose(p.o)+'|'+p.c.trim())).size>1&&(L.some(p=>p.up)||(REP&&!DIS.has(dk(y,mc[y])))));t2A.forEach(([,L])=>bump(L[0].dt));
+    (dp.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th>В Record (компания · кост-код)</th>${NP?'':'<th>В Report (компания · кост-код)</th>'}<th>Завтрак</th><th>Take away</th><th>Обед</th><th>Ужин</th><th></th></tr>${dp.map(([k,m])=>`<tr><td>${esc(m.nm)}</td><td>${m.dt?dmy(m.dt):'—'}</td><td>${where('R',m.pk+'@'+m.dt,m.dt)}</td>${NP?'':`<td>${where('P',m.pk+'@'+m.dt,m.dt)}</td>`}${['b','t','l','d'].map(k=>cell(m,k)).join('')}<td><button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(k,m))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button></td></tr>`).join('')}</table></div>`:'')+(hid?`<div class="note">Скрыто как «разные люди»: <b>${hid}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Больше одного приёма']);
+  /* 5. два кост-кода у одного человека за день. В обычной проверке карточка появляется, только когда во второй строке под именем нет ещё и
+     компании или даты: такой день и раньше не сохранялся. Отметка «Устранено» у карточки своя (приставка 2c|): на «Больше одного приёма» не влияет */
+  const T2={},dk5=y=>'2c|'+dk(y,mc[y]);R&&R.persons.forEach(p=>{const y=p.k+'@'+p.dt;(T2[y]||(T2[y]=[])).push(p)});
+  const t2B=Object.entries(T2).filter(([y,L])=>new Set(L.map(p=>loose(p.o)+'|'+p.c.trim())).size>1&&(REP||L.some(p=>p.hard))),t2A=t2B.filter(([y,L])=>L.some(p=>p.up)||!DIS.has(dk5(y))),hid5=t2B.length-t2A.length;t2A.forEach(([,L])=>bump(L[0].dt));
   const t2=t2A.filter(([,L])=>inD(L[0].dt));
-  if(REP||t2A.length)cards.push(['ck5',t2.length?'er':'ok','Два кост-кода у одного человека','За день у человека должен быть один кост-код',t2.length,'чел.',
-    t2.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th class="n">Строка</th><th>Компания</th><th>Кост-код</th><th>Приёмы</th><th></th></tr>${t2.map(([y,L])=>L.map((p,i)=>`<tr>${i?'<td></td><td></td>':`<td>${esc(p.nm)}</td><td>${p.dt?dmy(p.dt):'—'}</td>`}<td class="n">${p.r}</td><td>${esc(p.o)}</td><td class="bad"><code>${esc(p.c)}</code></td><td>${esc(COLS.filter(([k])=>k!=='n'&&p[k]>0).map(([k,n])=>p[k]>1?`${n} ${p[k]}`:n).join(', '))}</td><td>${i||L.some(q=>q.up)?'':`<button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk(y,mc[y]))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button>`}</td></tr>`).join('')).join('')}</table></div>`:'','Два кост-кода']);
+  if(REP||t2A.length)cards.push(['ck5',t2.length?'er':'ok','Два кост-кода у одного человека',`За день у человека должен быть один кост-код${t2.some(([,L])=>!L.some(p=>p.up))?'. Если это разные люди с одним именем, нажмите «Устранено»':''}`,t2.length,'чел.',
+    (t2.length?`<div class="sc"><table><tr><th>Человек</th><th>Дата</th><th class="n">Строка</th><th>Компания</th><th>Кост-код</th><th>Приёмы</th><th></th></tr>${t2.map(([y,L])=>L.map((p,i)=>`<tr>${i?'<td></td><td></td>':`<td>${esc(p.nm)}</td><td>${p.dt?dmy(p.dt):'—'}</td>`}<td class="n">${p.r}</td><td>${esc(p.o)}</td><td class="bad"><code>${esc(p.c)}</code></td><td>${esc(COLS.filter(([k])=>k!=='n'&&p[k]>0).map(([k,n])=>p[k]>1?`${n} ${p[k]}`:n).join(', '))}</td><td>${i||L.some(q=>q.up)?'':`<button class="bt sm ok-btn" data-a="dis" data-k="${esc(dk5(y))}" title="Это разные люди (однофамильцы / тёзки)">✓ Устранено</button>`}</td></tr>`).join('')).join('')}</table></div>`:'')+(hid5?`<div class="note">Скрыто как «разные люди»: <b>${hid5}</b> <button class="bt sm" data-a="disr">Вернуть все</button></div>`:''),'Два кост-кода']);
   const strip=ALLD.length>1?`<div class="note dnote">Замечания по дням (кост-коды, takeaway, больше одного приёма). Нажмите на день, чтобы смотреть только его.</div><div class="dchips dsel"><button class="dchip ${Object.keys(dayN).length?'er':'ok'} ${DAYSEL?'':'on'}" data-day=""><b>Все</b><i>${Object.values(dayN).reduce((a,b)=>a+b,0)||'✓'}</i></button>${ALLD.map(d=>`<button class="dchip ${dayN[d]?'er':'ok'} ${DAYSEL===d?'on':''}" data-day="${d}" title="${dmy(d)}"><b>${+d.slice(8)}</b><i>${dayN[d]||'✓'}</i></button>`).join('')}</div>`:'';
   /* 4. итоги внутри файлов */
   const ni=fs.reduce((a,x)=>a+x.iss.length,0)+RE.length,
     rowsT=L=>`<div class="sc"><table><tr>${MULTI?'<th>Файл</th>':''}<th class="n">Строка</th><th>Человек</th><th>Компания</th><th>Что не так</th><th>Приёмы</th><th>Что сделать</th></tr>${L.slice(0,200).map(y=>`<tr>${MULTI?`<td>${esc(y.f||'')}</td>`:''}<td class="n"><b>${y.row}</b></td><td>${esc(y.nm)||'—'}</td><td>${esc(y.o)||'—'}</td><td>${esc(y.why)}</td><td>${esc(y.v)}</td><td>${esc(y.fix)}</td></tr>`).join('')}</table></div>${L.length>200?`<div class="note">… и ещё ${L.length-200}</div>`:''}`;
   cards.push(['ck4',ni?'er':'ok','Строки и итоги внутри файлов','Каждая строка прочитана, люди = Total компаний = Grand Total',ni,'замеч.',
-    fs.map(x=>{const e=(x.bad||[]).filter(y=>y.lv==='er'),w=(x.bad||[]).filter(y=>y.lv!=='er'),inf=x.inf||[];
+    fs.map(x=>{const e=BL(x).filter(y=>y.lv==='er'),w=BL(x).filter(y=>y.lv!=='er'),inf=x.inf||[];
       return`<div class="sub">${tag(x.kind)} ${e.length||x.iss.length?`<span class="er">${[e.length?'строк с ошибкой: '+e.length:'',x.iss.length?'расхождений: '+x.iss.length:''].filter(Boolean).join(', ')}</span>${e.length?rowsT(e):''}${x.iss.length?`<div class="why">${x.iss.map(esc).join('<br>')}</div>${x.tb}`:''}`:'<span class="ok">всё сходится</span>'}${w.length?`<p class="mu"><b>Обратите внимание, строк: ${w.length}.</b> ${REP?'Собрать отчёт':'Сохранить день'} это не мешает.</p>${rowsT(w)}`:''}${inf.length?`<p class="mu">${inf.map(esc).join('<br>')}</p>`:''}</div>`}).join(''),'Строки и итоги файлов']);
   /* готовый отчёт: сначала количество, потом коды. WHO — из какого файла замечания, от этого зависит подсказка */
   const WHO={};
@@ -327,20 +335,23 @@ function render(){
    else ks.forEach(d=>{const sk=x=>{if(!x||!x.persons.some(p=>p.dt===d))return null;const o={b:0,t:0,l:0,d:0,nl:0,p:0};x.persons.forEach(p=>{if(p.dt!==d)return;o.b+=p.b;o.l+=p.l;o.d+=(p.d||0)+(p.s||0);o.nl+=p.nl||0;o.p+=p.p||0;o.t+=p.t||0});return o};DY[d].rec=sk(R);DY[d].rep=sk(P)})}
   const OKS=Object.keys(DY),ER=gl.length+cf.length+dp.length+t2.length+ni,CH=[['b','завтрак'],['t','takeaway'],['l','обед'],['d','ужин'],['nl','ночной обед'],['p','packed']],ds=k=>OKS.reduce((a,x)=>a+DY[x].kal[k]+DY[x].con[k],0),gs=k=>[R,P].reduce((a,x)=>a+(x?x.gt[k]+(k==='d'?x.gt.s||0:0):0),0),BD=CH.filter(([k])=>ds(k)!==gs(k)),
   /* почему день нельзя сохранить: все причины сразу, у каждой место на странице */
-  WL=[],wl=(t,go)=>WL.push({t,go}),diff=(n,p,gt)=>`${n}: по людям ${p}, в Grand Total ${gt} (${p<gt?'меньше':'больше'} на ${Math.abs(p-gt)})`,
+  WL=[],wl=(t,go,w)=>WL.push({t,go,w}), /* w: R или P — в каком файле исправлять, D — файлы за разные дни */
+  diff=(n,p,gt)=>`${n}: по людям ${p}, в Grand Total ${gt} (${p<gt?'меньше':'больше'} на ${Math.abs(p-gt)})`,
   byD=x=>x.dates.length>4?`${x.dates.length} дн.`:x.dates.map(d=>{const L=x.persons.filter(p=>p.dt===d);return`${dmy(d)} — ${L.length} чел.${L.length<=3&&L[0].r?` (${L.length>1?'строки':'строка'} ${L.map(p=>p.r).join(', ')})`:''}`}).join(', ');
   if(!R&&!P)wl('Загрузите Record или Report');
   else if(!MULTI&&!OKS.length)wl('В файлах нет ни одной даты: заполните столбец Date или добавьте дату в имя файла');
-  else if(!MULTI&&R&&P&&R.dates.length===1&&P.dates.length===1&&R.dates[0]!==P.dates[0])wl(`Файлы за разные дни: Record за ${dmy(R.dates[0])}, Report за ${dmy(P.dates[0])}`);
+  else if(!MULTI&&R&&P&&R.dates.length===1&&P.dates.length===1&&R.dates[0]!==P.dates[0])wl(`Файлы за разные дни: Record за ${dmy(R.dates[0])}, Report за ${dmy(P.dates[0])}`,'','D');
   else if(REP&&OKS.length>1)wl(`Готовый отчёт собирается за один день, а в файлах несколько. ${fs.map(x=>`${LBL[x.kind]}: ${byD(x)}`).join('; ')}`);
   else if(!MULTI&&OKS.length>1)wl(`Нужен один день, а в файлах несколько. ${fs.map(x=>`${LBL[x.kind]}: ${byD(x)}`).join('; ')}${fs.some(x=>x.dates.length>1&&!x.odd)?'. Несколько дней сохраняются в режиме «Несколько дней»':''}`);
-  RE.slice(0,5).forEach(x=>wl(rowT(x),'ck4'));if(RE.length>5)wl(`Ещё строк с ошибкой: ${RE.length-5}`,'ck4');
+  RE.slice(0,5).forEach(x=>wl(rowT(x),'ck4',x.k));if(RE.length>5)wl(`Ещё строк с ошибкой: ${RE.length-5}`,'ck4');
   if(!MULTI&&!REP&&CAMPS[CUR].id!=='turan'&&ds('nl')>0)wl('В файлах есть ночной обед: он ведётся только в сводной Turan (выберите городок Turan)');
   {/* расхождение компании уже объясняет расхождение Grand Total: второй раз его не пишем */
-    const IS=fs.flatMap(x=>{const c=x.iss.filter(t=>!/^(\[.*?\] )?Grand Total/.test(t));return(c.length?c:x.iss).map(t=>LBL[x.kind]+'. '+t)});IS.slice(0,4).forEach(t=>wl(esc(t),'ck4'));if(IS.length>4)wl(`Ещё расхождений в итогах файлов: ${IS.length-4}`,'ck4');
+    const IS=fs.flatMap(x=>{const c=x.iss.filter(t=>!/^(\[.*?\] )?Grand Total/.test(t));return(c.length?c:x.iss).map(t=>[LBL[x.kind]+'. '+t,x.kind])});IS.slice(0,4).forEach(([t,k])=>wl(esc(t),'ck4',k));if(IS.length>4)wl(`Ещё расхождений в итогах файлов: ${IS.length-4}`,'ck4');
     if(BD.length&&!IS.length&&!RE.length)wl('Итоги не сходятся. '+BD.map(([k,n])=>diff(n,ds(k),gs(k))).join('; '),'ck4')}
-  if(gl.length)wl(`Кост-коды и компании не из справочника: ${np} чел.`,'ck1');if(cf.length)wl(`Takeaway и завтрак у одного человека: ${cf.length}`,'ck2');if(dp.length)wl(`Больше одного приёма: ${dp.length} чел.`,'ck3');if(t2.length)wl(`Два кост-кода у одного человека: ${t2.length} чел.`,'ck5');
+  if(gl.length)wl(`Кост-коды и компании не из справочника: ${np} чел.`,'ck1');if(cf.length)wl(`Takeaway и завтрак у одного человека: ${cf.length}`,'ck2',WHO.ck2);if(dp.length)wl(`Больше одного приёма: ${dp.length} чел.`,'ck3',WHO.ck3);if(t2.length)wl(`Два кост-кода у одного человека: ${t2.length} чел.`,'ck5');
   if(REP&&!R)wl('Загрузите выгрузку Record');
+  if(REP&&R&&OKS.length===1&&!R.src)wl('Этот Record загружен до обновления сайта','','L');
+  if(REP&&R&&!R.act.some(([k])=>k==='n'))wl('В выгрузке нет столбца Nb Meals: выгрузите файл заново');
   const why=WL.length||(!MULTI&&(ER||BD.length))?'Пока нельзя сохранить'+(WL.length>1?`, причин: ${WL.length}`:''):'';
   /* режим «Несколько дней»: какие дни можно сохранить */
   const RDY=[],SKIP=[],totalsCheck=d=>{const bad=[];for(const[k,n]of CH){let exp=0,can=true;for(const kind of['R','P']){for(const f of FL[kind].filter(f=>f.dates.includes(d))){if(f.dates.length>1||!f.hasGT){can=false;break}exp+=(f.gt[k]||0)+(k==='d'?f.gt.s||0:0)}if(!can)break}
@@ -364,9 +375,7 @@ function render(){
     <div class="sc"><table><tr><th></th>${cl.map(([,n])=>`<th class="n">${n}</th>`).join('')}<th class="n">Всего приёмов</th></tr>${row('Record',R&&(k=>gv(R,k)),'r')}${row('Report',P&&(k=>gv(P,k)),'p')}${row('Всего',k=>gv(R,k)+gv(P,k),'tt')}${PD?`<tr class="pd"><td>Посчитано по людям</td>${cl.map(([k])=>`<td class="n ${pp(k)!==gv(R,k)+gv(P,k)?'bad':''}">${pp(k)}</td>`).join('')}<td class="n"><b>${cl.reduce((a,[k])=>a+pp(k),0)}</b></td></tr>`:''}</table></div>
     ${REP?repBar(WL,why,R):!OKS.length?'':MULTI?saveBar:`<div class="bar"><button class="bt pr" data-a="sv" ${why?'disabled':''}>Сохранить в сводную ${CAMPS[CUR].name} (${OKS[0]})</button><span class="${why?'wr':'ok'}">${why||'Всё чисто, можно сохранять'}</span></div>${WL.length?`<ul class="rl whyl">${WL.map(x=>`<li>${x.t}${x.go?` <button class="lnk" data-go="${x.go}">Показать</button>`:''}</li>`).join('')}</ul>`:''}`}${fs.filter(x=>!x.hasGT).map(x=>`<div class="note wr">В ${LBL[x.kind]} нет строки Grand Total, взята сумма по людям</div>`).join('')}${!REP&&(!R||!P)?`<div class="note">Загружен только ${R?'Record':'Report'}: «Всего» равно его итогу</div>`:''}</section>`;
   $('#res').innerHTML=h+strip+`<div class="tiles">${tl}</div>`+cards.map(c=>ck(c[0],c[1],c[2],c[3],c[4],c[5],c[6]+(REP&&c[1]==='er'?repHint(c[0],WHO[c[0]]||new Set('R')):''))).join('')+sumry;fx(fs,ER);
-  /* в новом файле снова ошибки: со сверки возвращаемся к ним */
-  if(REP&&RSTEP===2&&why){RSTEP=1;msg('В новом файле есть ошибки: сначала исправьте их, потом вернитесь к сверке','wr')}
-  drawRep()
+  REPWHY=why;drawRep()
 }
 
 /* ---------- копия / сброс справочника ---------- */
@@ -603,16 +612,17 @@ function renderV(){
 document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-a],[data-go],[data-day]');if(!t)return;
   if(t.dataset.day!==undefined){DAYSEL=t.dataset.day;render();return}
   if(t.dataset.go){const el=document.getElementById(t.dataset.go);if(el)el.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});return}
-  if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','e','n','r','s0','s1','s2','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));return}
+  if(t.dataset.t){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b===t));['c','v','e','n','r','s0','s1','s2','h'].forEach(x=>$('#p-'+x).classList.toggle('hid',x!==t.dataset.t));if(t.dataset.t==='c')drawRep();return}
   const a=t.dataset.a;
   if(a==='pick')$('#fi').click();
   else if(a==='sk'){const b=document.body.classList.toggle('nosky');try{localStorage.setItem('sky',b?'0':'1')}catch(e){}}
   else if(a==='job')setJob(t.dataset.v==='rep');
-  else if(a==='rnext'){RSTEP=2;drawRep();saveDay();$('#rsteps').scrollIntoView({block:'start'})}
-  else if(a==='rback'){RSTEP=1;drawRep();saveDay()}
+  else if(a==='rnext'){RSTEP=2;rnote();drawRep();saveDay();$('#rsteps').scrollIntoView({block:'start'});$('[data-a=rback]').focus({preventScroll:true})}
+  else if(a==='rback'){RSTEP=1;rnote();drawRep();saveDay();$('#rsteps').scrollIntoView({block:'start'})}
   else if(a==='rpick')$('#frb').click();
   else if(a==='rpickx')$('#frx').click();
-  else if(a==='rtake'){if(BD){RBD=BD;RAUX=[...AUX];drawRep();saveDay()}}
+  else if(a==='rtake'){if(BD){RBD=BD;RAUX=[...AUX];saveDay()}drawRep()}
+  else if(a==='rdelp'){FL.P=[];rebuildFiles();msg('Report убран');render();saveDay()}
   else if(a==='rdelx'){RAUX.splice(+t.dataset.i,1);drawRep();saveDay()}
   else if(a==='rxl')repExcel(t);
   else if(a==='mode'){const m=t.dataset.v==='multi';
